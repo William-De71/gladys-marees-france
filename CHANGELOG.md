@@ -5,6 +5,12 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions
 follow [Semantic Versioning](https://semver.org/). This file is generated at
 each release from the Conventional Commits: do not edit it by hand.
 
+## [0.3.0] - 2026-12-16
+
+### Added
+
+- compute the tides locally from open data, without the SHOM website ([ceecc12](https://github.com/William-De71/gladys-marees-france/commit/ceecc129e7ebed304b9a6904fc753ec86c480ef4))
+
 ## [0.2.0] - 2026-10-25
 
 ### Added
@@ -29,6 +35,7 @@ each release from the Conventional Commits: do not edit it by hand.
 - One download a day per harbor, kept in /data; states and scene events computed locally every minute, each event fired once, even after a restart; "Download now" and "Diagnostic" buttons.
 - English, French, German and Spanish everywhere: settings, devices, widgets, scenes and documentation.
 
+[0.3.0]: https://github.com/William-De71/gladys-marees-france/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/William-De71/gladys-marees-france/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/William-De71/gladys-marees-france/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/William-De71/gladys-marees-france/releases/tag/v0.1.0
