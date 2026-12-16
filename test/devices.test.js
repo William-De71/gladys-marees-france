@@ -19,13 +19,13 @@ import {
   tideSentence,
   FEATURES,
 } from '../src/device.js';
-import { SNAPSHOT } from '../src/ports.js';
-import { readTides, readLevels } from '../src/tides.js';
+import { PORTS } from '../src/ports.js';
+import { readTides, readLevels } from './helpers/shom-format.js';
 import { LANGUAGES } from '../src/i18n.js';
 import { FIXTURES, NOW, TIMEZONE, fakeGladys } from './helpers/fixtures.js';
 
-const brest = SNAPSHOT.find((port) => port.id === 'BREST');
-const fdf = SNAPSHOT.find((port) => port.id === 'FORT-DE-FRANCE');
+const brest = PORTS.find((port) => port.id === 'BREST');
+const fdf = PORTS.find((port) => port.id === 'FORT-DE-FRANCE');
 const data = { tides: readTides(FIXTURES.brestTides), levels: readLevels(FIXTURES.brestLevels) };
 
 // Pairs with an icon in front/src/utils/consts.js (Gladys master, 2026-10-13).
@@ -38,7 +38,7 @@ const ICONS = {
 
 test('a harbor device: shapes accepted by the host API, pairs with an icon', () => {
   for (const language of LANGUAGES) {
-    const device = buildPortDevice(fakeGladys, brest, data, language);
+    const device = buildPortDevice(fakeGladys, brest, language);
     assert.equal(device.external_id, 'ext:test-integration:port:BREST');
     assert.equal(device.should_poll, false);
     assert.equal(device.poll_frequency, undefined);
@@ -55,7 +55,7 @@ test('a harbor device: shapes accepted by the host API, pairs with an icon', () 
     }
     assert.equal(new Set(device.features.map((f) => f.external_id)).size, device.features.length);
   }
-  const fr = buildPortDevice(fakeGladys, brest, data, 'fr');
+  const fr = buildPortDevice(fakeGladys, brest, 'fr');
   assert.equal(fr.name, 'Marée Brest');
   assert.equal(fr.features.find((f) => f.external_id.endsWith(':height')).unit, UNITS.M);
   assert.equal(
@@ -65,15 +65,9 @@ test('a harbor device: shapes accepted by the host API, pairs with an icon', () 
 });
 
 test('a harbor without coefficient has no coefficient features', () => {
-  const device = buildPortDevice(fakeGladys, fdf, { tides: [], levels: [] }, 'en');
+  const device = buildPortDevice(fakeGladys, fdf, 'en');
   assert.ok(!device.features.some((f) => /coefficient/.test(f.external_id)));
   assert.equal(device.name, 'Tide Fort-de-France (Martinique)');
-  // Fort-de-France gets coefficients by correlation in its data.
-  const withData = buildPortDevice(fakeGladys, fdf, {
-    tides: readTides(FIXTURES.fdfTides),
-    levels: [],
-  });
-  assert.ok(withData.features.some((f) => f.external_id.endsWith(':coefficient')));
 });
 
 test('states at 18:00 in Paris: rising, high tide at 20:22', () => {

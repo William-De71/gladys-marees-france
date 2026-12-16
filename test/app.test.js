@@ -1,44 +1,42 @@
 // The whole integration against the fake Gladys of the SDK
 // (`@gladysassistant/integration-sdk/testing`), which checks the discovered
-// devices and the states like the host API does, and a fake SHOM.
+// devices and the states like the host API does, and a fake predictor.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createFakeGladys } from '@gladysassistant/integration-sdk/testing';
 import { validateWidgetContent } from '@gladysassistant/integration-sdk';
 
-import { createApp, SCENE_ACTIONS, ACTIONS, BLOCKED_RETRY_MS, RETRY_MS } from '../src/app.js';
+import { createApp, SCENE_ACTIONS, ACTIONS } from '../src/app.js';
+import { createPredictor } from '../src/predictor.js';
 import { WIDGETS } from '../src/widgets.js';
 import { TRIGGERS } from '../src/events.js';
-import { ShomError } from '../src/shom-api.js';
-import { NOW, MINUTE, TIMEZONE, silent, dataDir, fakeShom } from './helpers/fixtures.js';
+import { NOW, MINUTE, TIMEZONE, silent, dataDir, fakePredictor } from './helpers/fixtures.js';
 
 const BREST = 'ext:test-integration:port:BREST';
 
 /**
- * @description The integration, connected to a fake Gladys and a fake SHOM.
- * @param {object} [options] - `{ config, shom, dir, now }`.
- * @returns {Promise<object>} `{ gladys, app, shom, clock, dir }`.
+ * @description The integration, connected to a fake Gladys and a fake predictor.
+ * @param {object} [options] - `{ config, predictor, dir, now }`.
+ * @returns {Promise<object>} `{ gladys, app, predictor, clock, dir }`.
  */
 async function startApp({
   config = { port: 'BREST' },
-  shom = fakeShom(),
+  predictor = fakePredictor(),
   dir = dataDir(),
   now = NOW,
 } = {}) {
   const clock = { now };
   const gladys = createFakeGladys({ config });
   const app = createApp(gladys, {
-    shom,
+    predictor,
     dataDir: dir,
     now: () => clock.now,
-    sleep: async () => {},
     timezone: TIMEZONE,
-    refreshMinute: 30,
     logger: silent,
   });
   await gladys.connect();
-  return { gladys, app, shom, clock, dir };
+  return { gladys, app, predictor, clock, dir };
 }
 
 const created = async (gladys, externalId) => {
@@ -49,17 +47,10 @@ const created = async (gladys, externalId) => {
 };
 const eventsOf = (gladys, key) => gladys.fake.sceneEvents.filter((event) => event.key === key);
 
-test('connect: three requests, one device offered and accepted, status connected', async (t) => {
-  const { gladys, app, shom } = await startApp();
+test('connect: one computation, one device offered and accepted, status connected', async (t) => {
+  const { gladys, app, predictor } = await startApp();
   t.after(() => app.stop());
-  assert.deepEqual(
-    shom.calls.filter((call) => call[0] !== 'ports'),
-    [
-      ['tides', 'BREST', '2026-10-14', 8],
-      ['levels', 'BREST', '2026-10-14', 3],
-      ['coefficients', 'BREST', '2026-10-15', 15],
-    ],
-  );
+  assert.deepEqual(predictor.calls, ['BREST']);
   assert.deepEqual(
     gladys.fake.discoveredDevices.map((d) => d.external_id),
     [BREST],
@@ -74,9 +65,8 @@ test('connect: three requests, one device offered and accepted, status connected
   assert.equal(gladys.fake.lastState(`${BREST}:coefficient`), 62);
 });
 
-test('the minute timer: countdowns, height on 5-minute steps, data from /data after a restart', async (t) => {
-  const context = await startApp();
-  const { gladys, app, clock, dir } = context;
+test('the minute timer: countdowns, height on 5-minute steps', async () => {
+  const { gladys, app, clock } = await startApp();
   await created(gladys, BREST);
   const height = gladys.fake.lastState(`${BREST}:height`);
   clock.now += MINUTE;
@@ -87,12 +77,6 @@ test('the minute timer: countdowns, height on 5-minute steps, data from /data af
   await app.tick();
   assert.notEqual(gladys.fake.lastState(`${BREST}:height`), height);
   app.stop();
-  // A restart the same day reads /data: no request.
-  const shom = fakeShom();
-  const again = await startApp({ shom, dir, now: clock.now });
-  t.after(() => again.app.stop());
-  assert.equal(shom.calls.filter((call) => call[0] === 'tides').length, 0);
-  assert.equal(again.gladys.fake.discoveredDevices.length, 1);
 });
 
 test('scene events: each one once, at its minute, never twice after a restart', async (t) => {
@@ -134,39 +118,68 @@ test('an event missed by more than 10 minutes is dropped', async (t) => {
   assert.ok(!eventsOf(gladys, TRIGGERS.TIDE_UPCOMING).some((e) => e.data.minutes_before === '0'));
 });
 
-test('daily download: after the chosen minute of the next local day only', async (t) => {
-  const { app, shom, clock } = await startApp();
+test('computed again when the local day changes, only then', async (t) => {
+  const { app, predictor, clock } = await startApp();
   t.after(() => app.stop());
-  const count = () => shom.calls.filter((call) => call[0] === 'tides').length;
-  assert.equal(count(), 1);
-  // 2026-10-16 00:20 in Paris (22:20 UTC): before the 30th minute.
-  clock.now = Date.parse('2026-10-15T22:20:00Z');
+  // 23:59 in Paris, then midnight.
+  clock.now = Date.parse('2026-10-15T21:59:00Z');
   await app.tick();
-  assert.equal(count(), 1);
-  clock.now = Date.parse('2026-10-15T22:31:00Z');
+  assert.equal(predictor.calls.length, 1);
+  clock.now += MINUTE;
   await app.tick();
-  assert.equal(count(), 2);
+  assert.equal(predictor.calls.length, 2);
   await app.tick();
-  assert.equal(count(), 2);
+  assert.equal(predictor.calls.length, 2);
 });
 
-test('a refusal of the firewall: kept data, status explained, retry hours later', async (t) => {
-  const shom = fakeShom();
-  shom.fail = new ShomError('blocked', 'SHOM firewall refused the request (403)', 403);
-  const { gladys, app, clock } = await startApp({ shom });
+test('a failed computation is explained, and tried again', async (t) => {
+  const predictor = fakePredictor();
+  predictor.fail = new Error('broken');
+  const { gladys, app, clock } = await startApp({ predictor });
   t.after(() => app.stop());
   assert.equal(gladys.fake.connectionStatus.connected, false);
-  assert.match(gladys.fake.connectionStatus.message.fr, /refuse/);
-  const count = () => shom.calls.filter((call) => call[0] === 'tides').length;
-  clock.now += BLOCKED_RETRY_MS - MINUTE;
+  assert.match(gladys.fake.connectionStatus.message.fr, /n’ont pas pu être calculées/);
+  predictor.fail = null;
+  clock.now += MINUTE;
   await app.tick();
-  assert.equal(count(), 1);
-  shom.fail = null;
-  clock.now += 2 * MINUTE;
-  await app.tick();
-  assert.equal(count(), 2);
   assert.equal(gladys.fake.connectionStatus.connected, true);
-  assert.ok(RETRY_MS[0] < BLOCKED_RETRY_MS);
+});
+
+test('a harbor removed from the list: said in the status and in its widgets', async (t) => {
+  const { gladys, app } = await startApp({ config: { port: 'AGADIR' } });
+  t.after(() => app.stop());
+  assert.equal(gladys.fake.connectionStatus.connected, false);
+  assert.match(gladys.fake.connectionStatus.message.fr, /Plus disponible : Agadir \(Maroc\)/);
+  await gladys.fake.configUpdated({ port: 'BREST', other_ports: 'Vannes' });
+  assert.equal(gladys.fake.connectionStatus.connected, true);
+  assert.match(gladys.fake.connectionStatus.message.en, /No longer available: Vannes\./);
+  // The widget of the old device never shows the tides of another harbor.
+  const ack = await gladys.fake.widgetGet(WIDGETS.TODAY, {
+    language: 'fr',
+    settings: { port: 'ext:test-integration:port:AGADIR' },
+  });
+  assert.deepEqual(validateWidgetContent(ack.data.content), []);
+  assert.match(ack.data.content.components[0].text, /^Agadir \(Maroc\) n’est plus disponible/);
+});
+
+test('the real predictor, end to end', async (t) => {
+  const { gladys, app } = await startApp({
+    config: { port: 'SAINT-MALO', other_ports: 'Saint-Gilles-Croix-de-Vie' },
+    predictor: createPredictor(),
+  });
+  t.after(() => app.stop());
+  assert.equal(gladys.fake.discoveredDevices.length, 2);
+  for (const key of Object.values(WIDGETS)) {
+    for (const id of ['SAINT-MALO', 'ST-GILLES-CROIX-DE-VIE']) {
+      const ack = await gladys.fake.widgetGet(key, {
+        language: 'fr',
+        settings: { port: `ext:test-integration:port:${id}` },
+      });
+      assert.deepEqual(validateWidgetContent(ack.data.content), [], key);
+      const caption = ack.data.content.components.at(-1).text;
+      assert.equal(/^≈ d’après Les Sables/.test(caption), id !== 'SAINT-MALO');
+    }
+  }
 });
 
 test('configuration: names, unknown harbors, the five-harbor limit', async (t) => {
@@ -232,16 +245,15 @@ test('scene action: the next tide of a harbor', async (t) => {
   assert.equal(bad.success, false);
 });
 
-test('configuration actions: find a harbor, download now, diagnostic', async (t) => {
+test('configuration actions: find a harbor, compute again, diagnostic', async (t) => {
   const lines = [];
-  const shom = fakeShom();
+  const predictor = fakePredictor();
   const clock = { now: NOW };
   const gladys = createFakeGladys({ config: { port: 'BREST' } });
   const app = createApp(gladys, {
-    shom,
+    predictor,
     dataDir: dataDir(),
     now: () => clock.now,
-    sleep: async () => {},
     timezone: TIMEZONE,
     logger: { ...silent, info: (line) => lines.push(line) },
   });
@@ -254,9 +266,9 @@ test('configuration actions: find a harbor, download now, diagnostic', async (t)
   const many = await gladys.fake.action(ACTIONS.FIND_PORT, { query: 'saint' });
   assert.ok(many.data.message.de.length <= 300);
   const refresh = await gladys.fake.action(ACTIONS.REFRESH);
-  assert.equal(refresh.data.message.en, 'Tides downloaded for 1 harbor(s).');
-  assert.equal(shom.calls.filter((call) => call[0] === 'tides').length, 2);
+  assert.equal(refresh.data.message.en, 'Tides computed for 1 harbor(s).');
+  assert.equal(predictor.calls.length, 2);
   const diagnostic = await gladys.fake.action(ACTIONS.DIAGNOSTIC);
   assert.match(diagnostic.data.message.fr, /Journaux/);
-  assert.ok(lines.some((line) => /Diagnostic: BREST: 30 tides, 864 heights/.test(line)));
+  assert.ok(lines.some((line) => /Diagnostic: BREST \([\w-]+\): 30 tides, 864 heights/.test(line)));
 });

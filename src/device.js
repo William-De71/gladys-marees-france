@@ -19,7 +19,7 @@
 //   - coefficient_tomorrow highest coefficient of tomorrow      coefficients)
 //
 // External ids: the SHOM code of the harbor (BREST, FORT-DE-FRANCE): never
-// a name. The data comes from a daily download and the states from the
+// a name. The states come from the
 // integration's own minute timer, so `should_poll` is false.
 // -----------------------------------------------------------------------------
 
@@ -42,7 +42,7 @@ import {
 } from './tides.js';
 
 const DEVICE_TYPE = 'port';
-// Chart datum of the SHOM: a little below the lowest tides; the highest
+// Chart datum: a little below the lowest tides; the highest
 // tides of France reach about 15 m (Granville, Mont-Saint-Michel bay).
 const HEIGHT = { min: -5, max: 20 };
 // A tide comes back every 12 h 25 min, a neap tide may leave one a day.
@@ -194,30 +194,18 @@ function portIdFromExternalId(externalId) {
 const deviceName = (port, language) => t('deviceName', language, { port: displayName(port) });
 
 /**
- * @description Whether a harbor publishes coefficients: the SHOM flag, or a
- * coefficient in its data (overseas harbors get one by correlation).
- * @param {object} port - The harbor.
- * @param {object|null} data - Its tide data.
- * @returns {boolean} True when it has coefficients.
- */
-const hasCoefficients = (port, data) =>
-  Boolean(port.coefficient || data?.tides?.some((tide) => tide.coefficient !== null));
-
-/**
  * @description The device of a harbor.
  * @param {object} gladys - The GladysIntegration instance.
  * @param {object} port - The harbor (ports.js).
- * @param {object|null} data - Its tide data, to know whether it has coefficients.
  * @param {string} [language] - Language of the names.
  * @returns {object} The discovered device.
  */
-function buildPortDevice(gladys, port, data, language = 'en') {
+function buildPortDevice(gladys, port, language = 'en') {
   const ids = idsOf(gladys, port.id);
-  const coefficients = hasCoefficients(port, data);
   return {
     name: deviceName(port, language),
     external_id: ids.device,
-    model: 'SHOM',
+    model: 'TICON-4',
     should_poll: false,
     params: [
       { name: 'PORT_CODE', value: port.id },
@@ -225,7 +213,7 @@ function buildPortDevice(gladys, port, data, language = 'en') {
         ? [{ name: 'COORDINATES', value: `${port.lat},${port.lon}` }]
         : []),
     ],
-    features: FEATURES.filter((spec) => !spec.withCoefficient || coefficients).map((spec) => ({
+    features: FEATURES.filter((spec) => !spec.withCoefficient || port.coefficient).map((spec) => ({
       name: t(spec.name, language),
       external_id: ids.feature(spec.key),
       ...spec.shape,
@@ -286,7 +274,6 @@ export {
   idsOf,
   portIdFromExternalId,
   deviceName,
-  hasCoefficients,
   tideSentence,
   buildPortDevice,
   snapshotOf,

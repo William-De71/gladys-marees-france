@@ -2,7 +2,7 @@
 // Configuration of the Marées France integration.
 //
 // Fields of the config_schema:
-//   - `port`         the main harbor, picked in the list of the SHOM (select,
+//   - `port`         the main harbor, picked in the list (select,
 //                    value = SHOM code, e.g. BREST);
 //   - `other_ports`  more harbors, typed by name or code and separated by
 //                    commas ("Saint-Malo, Le Conquet"): the search finds
@@ -19,7 +19,7 @@
 
 import { isLanguage } from './i18n.js';
 
-// Each harbor costs three requests a day to the SHOM, and a device.
+// Each harbor is a device and a share of the minute timer.
 const MAX_PORTS = 5;
 const AUTO_LANGUAGE = 'auto';
 const INTERNAL_KEYS = { language: 'last_language' };

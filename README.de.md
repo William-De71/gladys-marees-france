@@ -9,34 +9,31 @@
 
 ![Marées France für Gladys Assistant](cover.jpg)
 
-Externe Integration für [Gladys Assistant](https://gladysassistant.com) zu den **Gezeiten französischer Häfen**: Zeiten und Höhen von Hoch- und Niedrigwasser, Koeffizienten und die aktuelle Wasserhöhe, nach den Vorhersagen des [SHOM](https://maree.shom.fr/) (Frankreich, Überseegebiete und einige ausländische Häfen). Szenen lösen vor jeder Gezeit oder bei Springtiden aus, und drei Widgets zeigen die Kurve des Tages, die nächsten Gezeiten und die Koeffizienten.
+Externe Integration für [Gladys Assistant](https://gladysassistant.com) zu den **Gezeiten französischer Häfen**: Zeiten und Höhen von Hoch- und Niedrigwasser, Koeffizienten und die aktuelle Wasserhöhe, lokal aus offenen Daten berechnet: den Pegelkonstanten von [TICON-4](https://www.seanoe.org/data/00980/109129/) und den vom [SHOM](https://www.data.gouv.fr/datasets/references-altimetriques-maritimes) veröffentlichten Referenzhöhen (Frankreich und Überseegebiete). Szenen lösen vor jeder Gezeit oder bei Springtiden aus, und drei Widgets zeigen die Kurve des Tages, die nächsten Gezeiten und die Koeffizienten.
 
 Benutzerdokumentation: [English](docs/en.md) · [Français](docs/fr.md) · [Deutsch](docs/de.md) · [Español](docs/es.md).
 
-> Community-Integration, weder mit dem SHOM verbunden noch von ihm unterstützt. Die Vorhersagen bleiben Eigentum des SHOM; sie ersetzen keine amtlichen nautischen Unterlagen.
+> Community-Integration, weder mit dem SHOM verbunden noch von ihm unterstützt. Dies sind keine amtlichen Vorhersagen: nie zur Navigation verwenden.
 
 ## Funktionen
 
-- Bis zu **5 Häfen** aus den 387 der SHOM-Liste: Auswahl in einer Liste oder per Name (Suche ohne Akzente und Groß-/Kleinschreibung), nie JSON.
+- Bis zu **5 Häfen** aus 190: Auswahl in einer Liste oder per Name (Suche ohne Akzente und Groß-/Kleinschreibung), nie JSON. 82 haben einen eigenen Pegel; die 108 anderen, mit **≈** markiert, werden aus einem Nachbarhafen abgeleitet.
 - Ein **Gerät pro Hafen**: aktuelle Wasserhöhe, steigende oder fallende Gezeit, nächste Gezeit im Klartext, Minuten bis zum nächsten Hoch- und Niedrigwasser und deren Höhen, Koeffizient des nächsten Hochwassers und höchster Koeffizient von morgen.
 - **2 Szenenauslöser** (Hoch- oder Niedrigwasser in N Minuten oder jetzt; Springtide mit Koeffizient ≥ N), **1 Szenenaktion** (nächste Gezeit lesen) und **3 Widgets** (siehe unten).
-- Download **einmal täglich** (drei Anfragen pro Hafen), Daten in `/data`; alles andere wird jede Minute lokal berechnet.
+- **Kein Netzwerk, kein Konto**: Die Gezeiten werden täglich im Container berechnet, die Zustände jede Minute.
 - Vier Sprachen überall: Englisch, Französisch, Deutsch, Spanisch.
 
 ## Funktionsweise
 
-![Architektur: Gladys spricht mit dem Container der Integration, der einmal täglich die Dienste des SHOM liest (Illustration)](docs/assets/architecture.svg)
+![Architektur: Gladys spricht mit dem Container der Integration, der die Gezeiten aus mitgelieferten Daten berechnet (Illustration)](docs/assets/architecture.svg)
 
 ```mermaid
 flowchart LR
   G[(Gladys)] -- "REST /api/integration/v1/* + WebSocket" --> I[Container gladys-marees-france]
   I -- "Geräte, Zustände, Szenenereignisse, Widgets" --> G
-  I -- "HTTPS, einmal täglich pro Hafen" --> S[services.data.shom.fr]
-  S --> P["WFS: Hafenliste"]
-  S --> H["hlt: Hoch- und Niedrigwasser (8 Tage)"]
-  S --> W["wl: Wasserhöhen alle 5 Min. (3 Tage)"]
-  S --> C["coeff: Koeffizienten (15 Tage)"]
-  I --> D[("/data: Gezeiten, Hafenliste, bereits ausgelöste Ereignisse")]
+  T["TICON-4: Konstanten von 80 Pegeln"] --> I
+  L["SHOM: Referenzhöhen der Häfen"] --> I
+  I --> D[("/data: bereits ausgelöste Ereignisse")]
 ```
 
 Von der Konfiguration zum Zustand:
@@ -46,10 +43,9 @@ sequenceDiagram
   participant U as Benutzer
   participant G as Gladys
   participant I as Integration
-  participant S as SHOM
   U->>G: wählt „Brest“ in der Konfiguration
   G->>I: Konfiguration aktualisiert
-  I->>S: hlt, wl, coeff (UTC-Zeiten)
+  I->>I: berechnet Gezeiten, Höhen, Koeffizienten
   I->>G: Gerät „Gezeiten Brest“ erkannt
   U->>G: Entdecken, dann Gerät hinzufügen
   G->>I: Gerät erstellt
@@ -60,11 +56,13 @@ sequenceDiagram
   end
 ```
 
-Die Adressen der Dienste und ihre Fallstricke stammen aus der Home-Assistant-Integration [KipK/marees_france](https://github.com/KipK/marees_france) (MIT), am echten Dienst geprüft. Die Zeiten werden in UTC abgefragt und in die Zeitzone von Gladys umgerechnet (die der Supervisor an den Container übergibt).
+Die Berechnung ist eine harmonische Vorhersage ([neaps](https://github.com/openwatersio/neaps), MIT) mit den Konstanten der Pegel (TICON-4, CC BY 4.0, über die [slackwater-Datenbank](https://github.com/openwatersio/slackwater-database)). Die Höhen beziehen sich auf Seekartennull dank des mittleren Wasserstands, den der SHOM unter der Licence Ouverte 2.0 veröffentlicht. Die Koeffizienten folgen ihrer Definition, aus der halbtägigen Gezeit von Brest. Ein Hafen ohne Pegel (≈) übernimmt die Gezeit eines Nachbarn, zeitlich verschoben und zwischen den Referenzhöhen skaliert.
+
+Genauigkeit gegenüber 8 Tagen amtlicher Vorhersagen: 5 Minuten (höchstens 13) und 3 cm in Brest, Koeffizienten auf 2 Punkte genau; 10 Minuten (höchstens 26) und 1 cm in Fort-de-France. Für die ungefähren Häfen ergeben Tests zwischen Pegeln einen Median von 4 Minuten und 5 cm, mit Abweichungen, die stellenweise 20 Minuten überschreiten können. Das Wetter (Wind, Luftdruck) wird nie berücksichtigt.
 
 ### Transport
 
-`transports: ["cloud"]`: Die Integration liest die öffentlichen Dienste des SHOM über das Internet. Sie sendet nichts über Sie: Nur der Hafencode steht in den Anfragen. Sie gibt sich wie die Website maree.shom.fr aus (`Referer`-Header und Browser), sonst lehnt der Dienst ab; seine Firewall sperrt hartnäckige Adressen eine Weile, daher ein einziger Download pro Tag, verteilte Anfragen und 3 Stunden Pause nach einer Ablehnung.
+`transports: ["local"]`: Die Integration nutzt nie das Netzwerk, alle Daten sind im Image enthalten.
 
 ## Geräte und Funktionen
 
@@ -77,7 +75,7 @@ Die Adressen der Dienste und ihre Fallstricke stammen aus der Home-Assistant-Int
 | Höhe des nächsten Hoch- / Niedrigwassers | `level-sensor` / `decimal`   | m       |
 | Koeffizient, höchster Koeffizient morgen | `counter-sensor` / `integer` | —       |
 
-Ein Gerät „Gezeiten &lt;Hafen&gt;“ pro Hafen, externe ID auf Basis des SHOM-Codes (`BREST`, `FORT-DE-FRANCE`). Koeffizienten gibt es nur für Häfen, die welche haben. Höhen über Seekartennull, wie auf maree.shom.fr.
+Ein Gerät „Gezeiten &lt;Hafen&gt;“ pro Hafen, externe ID auf Basis des SHOM-Codes (`BREST`, `FORT-DE-FRANCE`). Koeffizienten gibt es nur für die Häfen am Ärmelkanal und am Atlantik. Höhen über Seekartennull.
 
 ## Szenenauslöser, Aktionen und Widgets
 
@@ -101,7 +99,7 @@ Beispiele:
 ## Voraussetzungen
 
 - Gladys Assistant **5.3.0** oder neuer (Katalog-Suchbegriffe und Länder von Gladys 5.3, Widgets und Szenen): ältere Instanzen können die Integration nicht installieren.
-- Internetzugang von Gladys. Kein Konto, kein Schlüssel.
+- Kein Internetzugang, kein Konto, kein Schlüssel.
 
 ## Installation
 
@@ -113,11 +111,11 @@ Beispiele:
 
 | Feld              | Standard    | Rolle                                                                          |
 | ----------------- | ----------- | ------------------------------------------------------------------------------ |
-| Hafen             | —           | Der Haupthafen aus der SHOM-Liste (Anfangsbuchstaben tippen, um hinzuspringen) |
+| Hafen             | —           | Der Haupthafen aus der Liste (Anfangsbuchstaben tippen, um hinzuspringen)      |
 | Weitere Häfen     | —           | Bis zu vier weitere, nach Namen, durch Kommas getrennt (`Saint-Malo, Roscoff`) |
 | Sprache der Texte | automatisch | Gerätenamen, Textzustände und Szenen-Zusammenfassungen                         |
 
-Schaltflächen: **Hafen suchen** (prüft einen Namen), **Jetzt herunterladen**, **Diagnose** (schreibt den Zustand der Integration in den Reiter Protokolle, für einen Fehlerbericht: Gladys übergibt `DEBUG` nicht an den Container).
+Schaltflächen: **Hafen suchen** (prüft einen Namen), **Neu berechnen**, **Diagnose** (schreibt den Zustand der Integration in den Reiter Protokolle, für einen Fehlerbericht: Gladys übergibt `DEBUG` nicht an den Container).
 
 ## Verwendung
 
@@ -133,14 +131,14 @@ npm test                       # node --test, nie mit Netzwerkzugriff
 npm run lint                   # ESLint
 npm run format:check           # Prettier
 npx github:GladysAssistant/integration-store . --skip-image-check
-node scripts/update-ports.mjs  # Hafenliste (src/ports.json und das Select des Manifests)
+node scripts/build-ports.mjs  # Hafendaten aus offenen Daten (siehe Skript)
 scripts/build-cover.sh         # cover.jpg aus docs/assets/cover.svg
 docs/illustrations/render.sh   # docs/assets/widgets.<Sprache>.png
 ```
 
 Lokal liest das SDK `GLADYS_HOST_API_URL`, `GLADYS_INTEGRATION_TOKEN` und `GLADYS_INTEGRATION_SELECTOR` (von Gladys im Entwicklermodus bereitgestellt); `TZ` legt die Zeitzone fest. `DEBUG=gladys-integration-sdk` zeigt die SDK-Protokolle.
 
-Die Tests nutzen echte Antworten des SHOM (Brest, Fort-de-France): Client und Fehlerarten (Firewall, unbekannter Hafen), Lesen von Gezeiten und Höhen, lokale Tage und Zeitumstellung, Geräte (die Felder, die der Erkennungsbildschirm verlangt), Szenenereignisse (nur einmal, 10 Minuten Kulanz), Widgets (`validateWidgetContent`), Manifest, vier Sprachen, Release-Skript und die ganze Integration gegen das Fake-Gladys des SDK. `test/structure.test.js` friert alle bei Benutzern gespeicherten Schlüssel ein, Hafencodes inklusive.
+Die Tests vergleichen die lokale Berechnung mit amtlichen Vorhersagen für Brest und Fort-de-France und decken die 190 Häfen ab, lokale Tage und Zeitumstellung, Geräte (die Felder, die der Erkennungsbildschirm verlangt), Szenenereignisse (nur einmal, 10 Minuten Kulanz), Widgets (`validateWidgetContent`), Manifest, vier Sprachen, Release-Skript und die ganze Integration gegen das Fake-Gladys des SDK. `test/structure.test.js` friert alle bei Benutzern gespeicherten Schlüssel ein, Hafencodes inklusive.
 
 ## Release-Prozess
 
@@ -171,4 +169,4 @@ Die Bilder oben sind Illustrationen, keine Screenshots. Echte Screenshots kommen
 
 ## Lizenz
 
-[Apache-Lizenz 2.0](LICENSE) — siehe auch [NOTICE](NOTICE). Gezeitenvorhersagen: © SHOM, gelesen wie auf maree.shom.fr für den persönlichen Gebrauch; dieses Repository verbreitet sie nicht weiter (außer einigen für die Tests aufgezeichneten Antworten). Dank an die Dokumentation und das SDK von Gladys sowie an die Home-Assistant-Integration marees_france.
+[Apache-Lizenz 2.0](LICENSE) — siehe auch [NOTICE](NOTICE). Gezeitenkonstanten: TICON-4 (Hart-Davis, Dettmering, Seitz), CC BY 4.0. Referenzhöhen: SHOM, Références Altimétriques Maritimes, Licence Ouverte 2.0. Dank an die Dokumentation und das SDK von Gladys sowie an das Projekt neaps / slackwater.

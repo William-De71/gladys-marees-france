@@ -1,10 +1,12 @@
-// Real answers of the SHOM services, captured on 2026-10-16 (Brest and
-// Fort-de-France, UTC days from 2026-10-14), served through a fake client.
-// Tests never touch the network.
+// Official predictions of the SHOM, recorded on 2026-10-16 (Brest and
+// Fort-de-France, UTC days from 2026-10-14): the reference the local
+// computation is compared to, and a stable input for the other modules.
 
 import { readFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+
+import { readTides, readLevels, readCoefficients } from './shom-format.js';
 
 const read = (name) =>
   JSON.parse(readFileSync(new URL(`../fixtures/${name}`, import.meta.url), 'utf8'));
@@ -18,7 +20,6 @@ const FIXTURES = {
   brestLevels: read('brest.wl.json'),
   brestCoefficients: read('brest.coeff.json'),
   fdfTides: read('fort-de-france.hlt.json'),
-  ports: read('ports.wfs.json'),
 };
 
 const silent = { info() {}, warn() {}, error() {}, debug() {} };
@@ -30,41 +31,29 @@ const silent = { info() {}, warn() {}, error() {}, debug() {} };
 const dataDir = () => mkdtempSync(join(tmpdir(), 'marees-'));
 
 /**
- * @description A fake SHOM client: the fixtures for Brest (and the tides of
- * Fort-de-France for every other harbor), with switches for the tests.
- * @returns {object} The client, with `calls` and `fail` (an error to throw).
+ * @description A predictor that serves the recorded predictions (Brest, and
+ * the tides of Fort-de-France for every other harbor), with a switch to fail.
+ * @returns {object} The predictor, with `calls` and `fail` (an error to throw).
  */
-function fakeShom() {
-  const shom = {
+function fakePredictor() {
+  const predictor = {
     calls: [],
     fail: null,
-    async ports() {
-      shom.calls.push(['ports']);
-      return FIXTURES.ports;
-    },
-    async tides(port, date, days) {
-      shom.calls.push(['tides', port, date, days]);
-      if (shom.fail) {
-        throw shom.fail;
+    predict(port) {
+      predictor.calls.push(port.id);
+      if (predictor.fail) {
+        throw predictor.fail;
       }
-      return port === 'BREST' ? FIXTURES.brestTides : FIXTURES.fdfTides;
-    },
-    async levels(port, date, days) {
-      shom.calls.push(['levels', port, date, days]);
-      if (shom.fail) {
-        throw shom.fail;
-      }
-      return port === 'BREST' ? FIXTURES.brestLevels : {};
-    },
-    async coefficients(port, date, days) {
-      shom.calls.push(['coefficients', port, date, days]);
-      if (shom.fail) {
-        throw shom.fail;
-      }
-      return port === 'BREST' ? FIXTURES.brestCoefficients : [[]];
+      return port.id === 'BREST'
+        ? {
+            tides: readTides(FIXTURES.brestTides),
+            levels: readLevels(FIXTURES.brestLevels),
+            coefficients: readCoefficients(FIXTURES.brestCoefficients, '2026-10-15'),
+          }
+        : { tides: readTides(FIXTURES.fdfTides), levels: [], coefficients: [] };
     },
   };
-  return shom;
+  return predictor;
 }
 
 const fakeGladys = {
@@ -74,4 +63,4 @@ const fakeGladys = {
   }),
 };
 
-export { NOW, MINUTE, TIMEZONE, FIXTURES, silent, dataDir, fakeShom, fakeGladys };
+export { NOW, MINUTE, TIMEZONE, FIXTURES, silent, dataDir, fakePredictor, fakeGladys };

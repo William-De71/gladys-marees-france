@@ -2,9 +2,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  readTides,
-  readLevels,
-  readCoefficients,
   heightAt,
   nextTide,
   previousTide,
@@ -17,6 +14,7 @@ import {
   utcInstant,
   MINUTE,
 } from '../src/tides.js';
+import { readTides, readLevels, readCoefficients } from './helpers/shom-format.js';
 import { FIXTURES, NOW, TIMEZONE } from './helpers/fixtures.js';
 
 const tides = readTides(FIXTURES.brestTides);

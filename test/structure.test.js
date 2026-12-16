@@ -15,10 +15,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 import { buildPortDevice } from '../src/device.js';
-import { SNAPSHOT } from '../src/ports.js';
-import { readTides } from '../src/tides.js';
+import { PORTS, REMOVED_PORTS } from '../src/ports.js';
 import { LANGUAGES } from '../src/i18n.js';
-import { FIXTURES, fakeGladys } from './helpers/fixtures.js';
+import { fakeGladys } from './helpers/fixtures.js';
 
 const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
 const baseline = read('./fixtures/discovery.baseline.json');
@@ -54,12 +53,10 @@ const shape = (device) => ({
  * @returns {object} Devices and manifest keys.
  */
 function current(language = 'en') {
-  const brest = SNAPSHOT.find((port) => port.id === 'BREST');
+  const brest = PORTS.find((port) => port.id === 'BREST');
   return {
     devices: {
-      port: shape(
-        buildPortDevice(fakeGladys, brest, { tides: readTides(FIXTURES.brestTides) }, language),
-      ),
+      port: shape(buildPortDevice(fakeGladys, brest, language)),
     },
     manifest: {
       config_schema: manifest.config_schema.map(({ key, type }) => ({ key, type })),
@@ -96,14 +93,19 @@ test('the devices keep their external ids and the fields Discovery compares, in 
   }
 });
 
-test('no configuration key disappears or changes type; no harbor code disappears', () => {
+test('no configuration key disappears or changes type; no harbor code vanishes silently', () => {
   const now = byKey(manifest.config_schema);
   for (const { key, type } of baseline.manifest.config_schema) {
     assert.equal(now.get(key)?.type, type, `config_schema.${key}`);
   }
-  const codes = new Set(current().manifest.port_options);
+  // The harbors no open data can predict left the select after 0.2.0 (the SHOM
+  // closed its service): they stay known, so that the users are told.
+  const codes = new Set([
+    ...current().manifest.port_options,
+    ...REMOVED_PORTS.map((port) => port.id),
+  ]);
   for (const code of baseline.manifest.port_options) {
-    assert.ok(codes.has(code), `port option ${code}: keep it (stored in configurations)`);
+    assert.ok(codes.has(code), `port option ${code}: keep it, or move it to removed-ports.json`);
   }
   assert.deepEqual(
     keys(manifest.actions).filter((key) => baseline.manifest.actions.includes(key)),

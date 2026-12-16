@@ -10,8 +10,9 @@ import {
   SPRING_OFFSETS,
   SPRING_THRESHOLDS,
 } from '../src/events.js';
-import { SNAPSHOT } from '../src/ports.js';
-import { readTides, readLevels, DAY } from '../src/tides.js';
+import { PORTS } from '../src/ports.js';
+import { DAY } from '../src/tides.js';
+import { readTides, readLevels } from './helpers/shom-format.js';
 import { LANGUAGES } from '../src/i18n.js';
 import { FIXTURES, NOW, TIMEZONE, fakeGladys } from './helpers/fixtures.js';
 
@@ -19,7 +20,7 @@ const manifest = JSON.parse(
   readFileSync(new URL('../gladys-assistant-integration.json', import.meta.url), 'utf8'),
 );
 const byKey = (list) => new Map(list.map((entry) => [entry.key, entry]));
-const brest = SNAPSHOT.find((port) => port.id === 'BREST');
+const brest = PORTS.find((port) => port.id === 'BREST');
 const data = { tides: readTides(FIXTURES.brestTides), levels: readLevels(FIXTURES.brestLevels) };
 const from = Date.parse('2026-10-14T00:00:00Z');
 const all = eventsBetween(

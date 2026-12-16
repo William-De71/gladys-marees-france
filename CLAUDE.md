@@ -9,12 +9,10 @@ A Gladys Assistant **external integration** for the tides of French harbors:
 a Node.js service (Node 22+, ESM, no build step) that runs in its own
 sandboxed Docker container and talks to Gladys through
 [`@gladysassistant/integration-sdk`](https://github.com/GladysAssistant/integration-sdk-js),
-its only runtime dependency. It downloads, once a day per harbor, the tide
-predictions of the SHOM (the public services behind maree.shom.fr: harbor
-list, high and low tides, water heights every 5 minutes, coefficients) and
-computes everything else locally on a one-minute timer. The service
-addresses come from the Home Assistant integration KipK/marees_france (MIT,
-see NOTICE). Transport: cloud only.
+which is, with the harmonic engine `@neaps/tide-predictor` (MIT), its only
+runtime dependency. The tides are computed locally from open data shipped in
+`src/` (see NOTICE). Up to 0.2.0 they were downloaded from the SHOM website,
+which closed that access in November 2026. Transport: local only.
 
 ## Commands
 
@@ -27,7 +25,7 @@ npm run lint                              # ESLint
 npm run format:check                      # Prettier, as the CI runs it
 npm run format                            # Prettier, fix in place
 npx github:GladysAssistant/integration-store . --skip-image-check   # store checks
-node scripts/update-ports.mjs             # harbor list: src/ports.json + the `port` select
+node scripts/build-ports.mjs <db> <csv>   # harbor data + the `port` select (see the script)
 scripts/build-cover.sh                    # cover.jpg from docs/assets/cover.svg
 docs/illustrations/render.sh              # docs/assets/widgets.<lang>.png
 node .github/scripts/release.mjs next     # the version the next release would get
@@ -37,13 +35,15 @@ node .github/scripts/release.mjs next     # the version the next release would g
 
 ```
 index.js                SDK wiring only (new GladysIntegration + createApp)
-src/app.js              every handler, the minute timer, the daily download
-src/shom-api.js         SHOM client: URLs (parameter order matters), headers, error kinds
-src/ports.js            harbor list (WFS), display names, search and resolution
-src/ports.json          built-in snapshot of the harbor list (scripts/update-ports.mjs)
-src/tides.js            pure tide computations: parse, interpolate, next tide, local days
+src/app.js              every handler, the minute timer, the daily computation
+src/predictor.js        local predictions: tides, heights, coefficients
+src/stations.json       tide gauges: constants and mean level (generated)
+src/ports.js            harbor list, display names, search and resolution
+src/ports.json          harbors and how each one is predicted (generated)
+src/removed-ports.json  harbors of the former SHOM list without open data (generated)
+src/tides.js            pure tide computations: interpolate, next tide, local days
 src/time.js             timezone helpers (Intl), the TZ given by the supervisor
-src/store.js            JSON files under /data (tides, harbor list, fired events)
+src/store.js            JSON files under /data (fired events)
 src/device.js           one device per harbor, its features and states
 src/events.js           scene trigger events and scene action outputs
 src/widgets.js          tide of the day, next tides, coefficients
@@ -52,7 +52,7 @@ src/i18n.js             runtime texts, en / fr / de / es
 gladys-assistant-integration.json   manifest (the `port` options are generated)
 docs/{en,fr,de,es}.md   user documentation, re-hosted by the store
 docs/illustrations/     generated widget images (render.sh, gen.mjs, render.js)
-test/fixtures/          real SHOM answers (Brest, Fort-de-France) and the baseline
+test/fixtures/          official predictions (Brest, Fort-de-France) and the baseline
 .github/scripts/release.mjs         version, changelog, bump (tested in test/)
 ```
 
@@ -67,19 +67,22 @@ test/fixtures/          real SHOM answers (Brest, Fort-de-France) and the baseli
   `test/structure.test.js` compares them to
   `test/fixtures/discovery.baseline.json`: never update the baseline to make a
   test pass without a documented migration.
-- **Be gentle with the SHOM.** Its web application firewall refuses some query
-  strings (HTML "Security Error" page in 403, e.g. a query ending with
-  `&correlation=1&duration=1`) and then the address for a while: keep the
-  parameter order of shom-api.js, the `Referer` and browser User-Agent, one
-  download a day per harbor, 2 s between requests, and stop for 3 hours after
-  a `blocked` error. Never add a request per widget or per minute.
-- **Times**: always ask `utc=0` and convert with the timezone of Gladys (`TZ`
-  set by the supervisor, time.js). `utc=standard` is the legal time of
-  mainland France for every harbor, overseas ones included: never use it.
+- **Never call the SHOM website.** Its service is protected by a challenge since
+  November 2026 and its predictions are under a paid licence: do not port the
+  workaround of other projects. Only use data under an open licence, and keep
+  its attribution in NOTICE.
+- **Harbor data is generated**: never edit `src/ports.json`,
+  `src/removed-ports.json` or `src/stations.json` by hand. A harbor that can no
+  longer be predicted moves to the removed list, it never disappears: the status
+  and its widgets tell the users who had chosen it.
+- **A tide keeps its instant**: predictions are computed by whole UTC days, so
+  that a scene event already fired is recognized the next day. Keep it so.
+- **Not official**: the widgets and the docs say that the predictions are not
+  for navigation, and which harbors are approximate (≈).
 - **Category / type pairs** come from the SDK constants and have an icon in
   the Gladys front (`test/devices.test.js` lists them). `should_poll` stays
   false: the integration's own minute timer publishes the states (the water
-  height on 5-minute steps, as the SHOM computes it).
+  height on 5-minute steps, as it is computed).
 - **Scene events**: one event per tide and per offset (and per coefficient
   threshold for spring tides), since trigger filters compare by equality; the
   `minutes_before` and `min_coefficient` filters stay required. An event is
@@ -104,10 +107,10 @@ test/fixtures/          real SHOM answers (Brest, Fort-de-France) and the baseli
   release nothing.
 - **Manifest.** Texts are objects `{ "en", "fr", "de", "es" }`; the catalog
   `description` holds 10 to 100 characters per language; the file stays under
-  90 KB (the store refuses 100 KB: the harbor options weigh about 30 KB). A
+  90 KB (the store refuses 100 KB: the harbor options weigh about 15 KB). A
   field older cores do not know needs a higher `gladys_version` minimum (see
   `src/constants.js` of the integration-store): a widget button with a form or
-  a `houses` source would need 5.2.0. Transport: `["cloud"]`.
+  a `houses` source would need 5.2.0. Transport: `["local"]`.
 - **Forum drafts** (`.github/forum-*.md`) are never committed.
 - **Style.** Prettier formats, ESLint catches mistakes. Comments explain why,
   in English. Tests never touch the network.

@@ -2,34 +2,36 @@
 
 ## Présentation
 
-Cette intégration apporte dans Gladys les marées des ports français, d’après les prédictions du SHOM (le service hydrographique de la Marine, celui du site maree.shom.fr) : heures et hauteurs des pleines et basses mers, coefficients et hauteur d’eau à tout moment. Elle couvre 387 ports : métropole, outre-mer et quelques ports étrangers.
+Cette intégration apporte dans Gladys les marées des ports français, calculées sur votre Gladys à partir de données ouvertes (mesures de marégraphes et niveaux de référence) : heures et hauteurs des pleines et basses mers, coefficients et hauteur d’eau à tout moment. Elle couvre 190 ports en métropole et outre-mer.
 
 Chaque port devient un appareil, des scènes se déclenchent avant chaque marée ou lors des grandes marées, et trois widgets montrent la courbe du jour, les prochaines marées et les coefficients.
 
 ![Les trois widgets : marée du jour avec sa courbe, prochaines marées, coefficients de marée (illustration générée, pas une capture d’écran)](https://raw.githubusercontent.com/William-De71/gladys-marees-france/main/docs/assets/widgets.fr.png)
 
-Les prédictions sont la propriété du SHOM et ne remplacent pas les documents nautiques officiels. Cette intégration communautaire n’est pas affiliée au SHOM.
+**Ce ne sont pas des prédictions officielles : ne les utilisez jamais pour naviguer.** Elles sont en général à 5 à 10 minutes et quelques centimètres des valeurs officielles, et ne tiennent pas compte de la météo. Cette intégration communautaire n’est pas affiliée au SHOM.
 
 ## Prérequis
 
 - Gladys Assistant 5.3.0 ou plus récent.
-- Un accès à Internet depuis Gladys. Aucun compte ni clé.
+- Ni accès à Internet, ni compte, ni clé.
 
 ## Configuration
 
 | Champ             | Rôle                                                                                          |
 | ----------------- | --------------------------------------------------------------------------------------------- |
-| Port              | Le port principal, dans la liste du SHOM. Tapez ses premières lettres pour y aller.           |
+| Port              | Le port principal, dans la liste. Tapez ses premières lettres pour y aller.                   |
 | Autres ports      | Jusqu’à quatre de plus, par leur nom, séparés par des virgules : `Saint-Malo, Roscoff`.       |
 | Langue des textes | Langue des noms d’appareils, des états texte et des résumés de scène. Automatique par défaut. |
 
-Le bouton **Rechercher un port** vérifie un nom (accents et majuscules ignorés) et affiche les ports qui correspondent. **Télécharger maintenant** télécharge à nouveau les marées (c’est fait seul une fois par jour, la nuit). L’état de connexion indique les ports suivis et les noms introuvables.
+Le bouton **Rechercher un port** vérifie un nom (accents et majuscules ignorés) et affiche les ports qui correspondent. **Recalculer** calcule à nouveau les marées (c’est fait seul chaque jour). L’état de connexion indique les ports suivis et les noms introuvables.
+
+Le signe **≈** marque un port sans marégraphe : ses marées sont déduites d’un port voisin, donc approximatives (l’écart peut dépasser 20 minutes par endroits).
 
 ## Utilisation
 
 ### Appareils
 
-Ouvrez l’onglet **Découverte** et ajoutez les appareils « Marée &lt;port&gt; ». Chacun a : la hauteur d’eau (m, par pas de 5 minutes), la marée (montante ou descendante), la prochaine marée en clair (« Pleine mer à 20:22 (6,07 m, coef. 62) »), les minutes avant la prochaine pleine et basse mer et leurs hauteurs, le coefficient de la prochaine pleine mer et le coefficient maximal du lendemain (pour les ports qui ont des coefficients). Les hauteurs sont au-dessus du zéro des cartes, comme sur maree.shom.fr ; les heures suivent le fuseau horaire de Gladys.
+Ouvrez l’onglet **Découverte** et ajoutez les appareils « Marée &lt;port&gt; ». Chacun a : la hauteur d’eau (m, par pas de 5 minutes), la marée (montante ou descendante), la prochaine marée en clair (« Pleine mer à 20:22 (6,07 m, coef. 62) »), les minutes avant la prochaine pleine et basse mer et leurs hauteurs, le coefficient de la prochaine pleine mer et le coefficient maximal du lendemain (ports de la Manche et de l’Atlantique). Les hauteurs sont au-dessus du zéro des cartes ; les heures suivent le fuseau horaire de Gladys.
 
 ### Widgets du tableau de bord
 
@@ -51,11 +53,11 @@ Un événement manqué de plus de 10 minutes (Gladys arrêtée) n’est pas rejo
 
 ### Transport
 
-Les données viennent des services du SHOM sur Internet (badge « cloud »). Seul le code du port figure dans les requêtes : rien sur vous ne quitte votre réseau. Trois requêtes par port et par jour suffisent ; tout le reste est calculé dans le conteneur.
+Tout est calculé dans le conteneur (badge « local ») : rien sur vous ne quitte votre réseau, et les marées fonctionnent sans Internet.
 
 ## Dépannage
 
 - **« Port introuvable »** : utilisez le bouton Rechercher un port, puis copiez le nom exact dans « Autres ports ».
-- **« Le SHOM refuse les requêtes »** : son pare-feu bloque parfois une adresse un moment. L’intégration réessaie seule dans quelques heures et garde les données des jours précédents (8 jours de marées).
-- **Pas de coefficient** : le SHOM n’en publie pas pour certains ports d’outre-mer.
+- **« Plus disponible »** : jusqu’à la version 0.2.0, les marées venaient du site du SHOM, qui a fermé cet accès. 197 des 387 ports (la plupart des ports étrangers, une partie de l’outre-mer et quelques ports de métropole) n’ont pas de données ouvertes exploitables : choisissez un autre port, et supprimez l’appareil de l’ancien.
+- **Pas de coefficient** : ils n’existent que pour les ports de la Manche et de l’Atlantique.
 - **Rapport de bug** : cliquez sur **Diagnostic** puis copiez les lignes « Diagnostic: » de l’onglet Journaux, avec les versions de Gladys et de l’intégration (Gladys ne transmet pas `DEBUG` au conteneur).

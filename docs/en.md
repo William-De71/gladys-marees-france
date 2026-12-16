@@ -2,34 +2,36 @@
 
 ## Overview
 
-This integration brings the tides of French harbors into Gladys, from the predictions of the SHOM (the French Navy hydrographic office, the one behind maree.shom.fr): times and heights of high and low tides, coefficients and the water height at any moment. It covers 387 harbors: mainland France, overseas territories and a few foreign harbors.
+This integration brings the tides of French harbors into Gladys, computed on your Gladys from open data (tide gauge records and reference levels): times and heights of high and low tides, coefficients and the water height at any moment. It covers 190 harbors in mainland France and overseas.
 
 Each harbor becomes a device, scenes fire before each tide or on spring tides, and three widgets show the curve of the day, the next tides and the coefficients.
 
 ![The three widgets: tide of the day with its curve, next tides, tide coefficients (generated illustration, not a screenshot)](https://raw.githubusercontent.com/William-De71/gladys-marees-france/main/docs/assets/widgets.en.png)
 
-The predictions are the property of the SHOM and do not replace official nautical documents. This community integration is not affiliated with the SHOM.
+**These are not official predictions: never use them for navigation.** They are usually within 5 to 10 minutes and a few centimetres of the official ones, and ignore the weather. This community integration is not affiliated with the SHOM.
 
 ## Requirements
 
 - Gladys Assistant 5.3.0 or newer.
-- Internet access from Gladys. No account, no key.
+- No Internet access, no account, no key.
 
 ## Configuration
 
 | Field                 | Role                                                                                 |
 | --------------------- | ------------------------------------------------------------------------------------ |
-| Harbor                | The main harbor, in the SHOM list. Type its first letters to jump to it.             |
+| Harbor                | The main harbor, in the list. Type its first letters to jump to it.                  |
 | Other harbors         | Up to four more, by name, separated by commas: `Saint-Malo, Roscoff`.                |
 | Language of the texts | Language of the device names, text states and scene summaries. Automatic by default. |
 
-The **Find a harbor** button checks a name (accents and case ignored) and shows the matching harbors. **Download now** downloads the tides again (done on its own once a day, at night). The connection status lists the harbors followed and the names not found.
+The **Find a harbor** button checks a name (accents and case ignored) and shows the matching harbors. **Compute again** computes the tides again (done on its own every day). The connection status lists the harbors followed and the names not found.
+
+The **≈** sign marks a harbor without a tide gauge: its tides are derived from a neighboring one, so they are approximate (the gap can exceed 20 minutes in places).
 
 ## Usage
 
 ### Devices
 
-Open the **Discover** tab and add the "Tide &lt;harbor&gt;" devices. Each one has: the water height (m, in 5-minute steps), the tide (rising or falling), the next tide in words ("High tide at 20:22 (6.07 m, coef. 62)"), the minutes to the next high and low tide and their heights, the coefficient of the next high tide and the highest coefficient of tomorrow (for harbors with coefficients). Heights are above the chart datum, as on maree.shom.fr; times follow the timezone of Gladys.
+Open the **Discover** tab and add the "Tide &lt;harbor&gt;" devices. Each one has: the water height (m, in 5-minute steps), the tide (rising or falling), the next tide in words ("High tide at 20:22 (6.07 m, coef. 62)"), the minutes to the next high and low tide and their heights, the coefficient of the next high tide and the highest coefficient of tomorrow (Channel and Atlantic harbors). Heights are above the chart datum; times follow the timezone of Gladys.
 
 ### Dashboard widgets
 
@@ -51,11 +53,11 @@ An event missed by more than 10 minutes (Gladys stopped) is not replayed, and ea
 
 ### Transport
 
-The data comes from the SHOM services over the internet ("cloud" badge). Only the harbor code is in the requests: nothing about you leaves your network. Three requests per harbor and per day are enough; everything else is computed in the container.
+Everything is computed in the container ("local" badge): nothing about you leaves your network, and the tides keep working without Internet.
 
 ## Troubleshooting
 
 - **"Harbor not found"**: use the Find a harbor button, then copy the exact name into "Other harbors".
-- **"The SHOM refused the requests"**: its firewall sometimes blocks an address for a while. The integration tries again on its own a few hours later and keeps the data of the previous days (8 days of tides).
-- **No coefficient**: the SHOM publishes none for some overseas harbors.
+- **"No longer available"**: up to 0.2.0 the tides came from the SHOM website, which closed this access. 197 of the 387 harbors (most of the foreign ones, part of the overseas ones, and a few in mainland France) have no usable open data: choose another harbor, and delete the device of the old one.
+- **No coefficient**: they only exist for the Channel and Atlantic harbors.
 - **Bug report**: click **Diagnostic**, then copy the "Diagnostic:" lines of the Logs tab, with the versions of Gladys and of the integration (Gladys does not pass `DEBUG` to the container).

@@ -2,34 +2,36 @@
 
 ## Überblick
 
-Diese Integration bringt die Gezeiten französischer Häfen in Gladys, nach den Vorhersagen des SHOM (des hydrografischen Dienstes der französischen Marine, hinter maree.shom.fr): Zeiten und Höhen von Hoch- und Niedrigwasser, Koeffizienten und die Wasserhöhe zu jedem Zeitpunkt. Sie deckt 387 Häfen ab: Festland, Überseegebiete und einige ausländische Häfen.
+Diese Integration bringt die Gezeiten französischer Häfen in Gladys, auf Ihrem Gladys aus offenen Daten berechnet (Pegelmessungen und Referenzhöhen): Zeiten und Höhen von Hoch- und Niedrigwasser, Koeffizienten und die Wasserhöhe zu jedem Zeitpunkt. Sie deckt 190 Häfen in Frankreich und Übersee ab.
 
 Jeder Hafen wird ein Gerät, Szenen lösen vor jeder Gezeit oder bei Springtiden aus, und drei Widgets zeigen die Tageskurve, die nächsten Gezeiten und die Koeffizienten.
 
 ![Die drei Widgets: Gezeit des Tages mit Kurve, nächste Gezeiten, Gezeitenkoeffizienten (generierte Illustration, kein Screenshot)](https://raw.githubusercontent.com/William-De71/gladys-marees-france/main/docs/assets/widgets.de.png)
 
-Die Vorhersagen sind Eigentum des SHOM und ersetzen keine amtlichen nautischen Unterlagen. Diese Community-Integration ist nicht mit dem SHOM verbunden.
+**Dies sind keine amtlichen Vorhersagen: nie zur Navigation verwenden.** Sie weichen meist 5 bis 10 Minuten und wenige Zentimeter von den amtlichen Werten ab und berücksichtigen das Wetter nicht. Diese Community-Integration ist nicht mit dem SHOM verbunden.
 
 ## Voraussetzungen
 
 - Gladys Assistant 5.3.0 oder neuer.
-- Internetzugang von Gladys. Kein Konto, kein Schlüssel.
+- Kein Internetzugang, kein Konto, kein Schlüssel.
 
 ## Konfiguration
 
 | Feld              | Rolle                                                                                      |
 | ----------------- | ------------------------------------------------------------------------------------------ |
-| Hafen             | Der Haupthafen aus der SHOM-Liste. Anfangsbuchstaben tippen, um hinzuspringen.             |
+| Hafen             | Der Haupthafen aus der Liste. Anfangsbuchstaben tippen, um hinzuspringen.                  |
 | Weitere Häfen     | Bis zu vier weitere, nach Namen, durch Kommas getrennt: `Saint-Malo, Roscoff`.             |
 | Sprache der Texte | Sprache der Gerätenamen, Textzustände und Szenen-Zusammenfassungen. Standard: automatisch. |
 
-Die Schaltfläche **Hafen suchen** prüft einen Namen (Akzente und Groß-/Kleinschreibung egal) und zeigt die passenden Häfen. **Jetzt herunterladen** lädt die Gezeiten erneut (geschieht sonst einmal täglich nachts). Der Verbindungsstatus nennt die verfolgten Häfen und nicht gefundene Namen.
+Die Schaltfläche **Hafen suchen** prüft einen Namen (Akzente und Groß-/Kleinschreibung egal) und zeigt die passenden Häfen. **Neu berechnen** berechnet die Gezeiten erneut (geschieht sonst täglich von selbst). Der Verbindungsstatus nennt die verfolgten Häfen und nicht gefundene Namen.
+
+Das Zeichen **≈** steht für einen Hafen ohne Pegel: Seine Gezeiten werden aus einem Nachbarhafen abgeleitet und sind daher ungefähr (die Abweichung kann stellenweise 20 Minuten überschreiten).
 
 ## Verwendung
 
 ### Geräte
 
-Den Reiter **Entdecken** öffnen und die Geräte „Gezeiten &lt;Hafen&gt;“ hinzufügen. Jedes hat: die Wasserhöhe (m, in 5-Minuten-Schritten), die Gezeit (steigend oder fallend), die nächste Gezeit im Klartext („Hochwasser um 20:22 (6,07 m, Koeff. 62)“), die Minuten bis zum nächsten Hoch- und Niedrigwasser und deren Höhen, den Koeffizienten des nächsten Hochwassers und den höchsten Koeffizienten von morgen (für Häfen mit Koeffizienten). Höhen über Seekartennull, wie auf maree.shom.fr; die Zeiten folgen der Zeitzone von Gladys.
+Den Reiter **Entdecken** öffnen und die Geräte „Gezeiten &lt;Hafen&gt;“ hinzufügen. Jedes hat: die Wasserhöhe (m, in 5-Minuten-Schritten), die Gezeit (steigend oder fallend), die nächste Gezeit im Klartext („Hochwasser um 20:22 (6,07 m, Koeff. 62)“), die Minuten bis zum nächsten Hoch- und Niedrigwasser und deren Höhen, den Koeffizienten des nächsten Hochwassers und den höchsten Koeffizienten von morgen (Häfen am Ärmelkanal und am Atlantik). Höhen über Seekartennull; die Zeiten folgen der Zeitzone von Gladys.
 
 ### Dashboard-Widgets
 
@@ -51,11 +53,11 @@ Ein um mehr als 10 Minuten verpasstes Ereignis (Gladys gestoppt) wird nicht nach
 
 ### Transport
 
-Die Daten kommen von den Diensten des SHOM über das Internet (Badge „Cloud“). Nur der Hafencode steht in den Anfragen: Nichts über Sie verlässt Ihr Netzwerk. Drei Anfragen pro Hafen und Tag genügen; alles andere wird im Container berechnet.
+Alles wird im Container berechnet (Badge „Lokal“): Nichts über Sie verlässt Ihr Netzwerk, und die Gezeiten funktionieren ohne Internet.
 
 ## Fehlerbehebung
 
 - **„Hafen nicht gefunden“**: die Schaltfläche Hafen suchen nutzen und den genauen Namen in „Weitere Häfen“ kopieren.
-- **„Der SHOM lehnt die Anfragen ab“**: Seine Firewall sperrt manchmal eine Adresse eine Weile. Die Integration versucht es einige Stunden später von selbst und behält die Daten der Vortage (8 Tage Gezeiten).
-- **Kein Koeffizient**: Der SHOM veröffentlicht für manche Überseehäfen keinen.
+- **„Nicht mehr verfügbar“**: Bis 0.2.0 kamen die Gezeiten von der Website des SHOM, die diesen Zugang geschlossen hat. Für 197 der 387 Häfen (die meisten ausländischen, ein Teil der Überseehäfen und einige in Frankreich) gibt es keine nutzbaren offenen Daten: Wählen Sie einen anderen Hafen und löschen Sie das alte Gerät.
+- **Kein Koeffizient**: Es gibt sie nur für die Häfen am Ärmelkanal und am Atlantik.
 - **Fehlerbericht**: auf **Diagnose** klicken und die Zeilen „Diagnostic:“ aus dem Reiter Protokolle kopieren, mit den Versionen von Gladys und der Integration (Gladys übergibt `DEBUG` nicht an den Container).

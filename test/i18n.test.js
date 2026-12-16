@@ -73,12 +73,12 @@ test('connection and action messages stay within 200 characters per language', (
   const values = {
     ports: 'Les Sables-d’Olonne, Saint-Martin-de-Ré',
     entries: 'Saint-Jean-de-Luz',
+    removed: 'Saint-Vaast-la-Hougue',
     dropped: 'Dunkerque',
     port: 'Les Sables-d’Olonne',
     query: 'Saint-Jean-de-Luz',
     n: 15,
     fired: 99,
-    reason: 'The SHOM service cannot be reached: check the internet access of Gladys.',
   };
   for (const key of Object.keys(TEXTS).filter(
     (k) => /^(status|note|find|refresh|diagnostic|no)/.test(k) && k !== 'findResults',

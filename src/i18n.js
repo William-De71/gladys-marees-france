@@ -113,10 +113,16 @@ const TEXTS = {
 
   // widgets
   caption: {
-    en: 'SHOM · heights above chart datum',
-    fr: 'SHOM · hauteurs au-dessus du zéro des cartes',
-    de: 'SHOM · Höhen über Seekartennull',
-    es: 'SHOM · alturas sobre el cero hidrográfico',
+    en: 'Computed locally · not for navigation',
+    fr: 'Calculé localement · pas pour la navigation',
+    de: 'Lokal berechnet · nicht zur Navigation',
+    es: 'Calculado en local · no apto para navegar',
+  },
+  captionApproximate: {
+    en: '≈ from {port} · not for navigation',
+    fr: '≈ d’après {port} · pas pour la navigation',
+    de: '≈ nach {port} · nicht zur Navigation',
+    es: '≈ según {port} · no apto para navegar',
   },
   tileHeight: { en: 'Water height', fr: 'Hauteur d’eau', de: 'Wasserhöhe', es: 'Altura del agua' },
   tileTrend: { en: 'Tide', fr: 'Marée', de: 'Gezeit', es: 'Marea' },
@@ -158,10 +164,10 @@ const TEXTS = {
     es: 'No se conoce ninguna marea para los próximos días: vea el estado de conexión de la integración.',
   },
   noCoefficients: {
-    en: 'The SHOM publishes no coefficient for this harbor.',
-    fr: 'Le SHOM ne publie pas de coefficient pour ce port.',
-    de: 'Der SHOM veröffentlicht für diesen Hafen keinen Koeffizienten.',
-    es: 'El SHOM no publica coeficientes para este puerto.',
+    en: 'Coefficients only exist for the Channel and Atlantic harbors.',
+    fr: 'Les coefficients n’existent que pour les ports de la Manche et de l’Atlantique.',
+    de: 'Koeffizienten gibt es nur für die Häfen am Ärmelkanal und am Atlantik.',
+    es: 'Los coeficientes solo existen para los puertos del canal de la Mancha y del Atlántico.',
   },
   noPort: {
     en: 'No harbor configured: choose one on the configuration page of the integration.',
@@ -169,11 +175,11 @@ const TEXTS = {
     de: 'Kein Hafen konfiguriert: Wählen Sie einen auf der Konfigurationsseite der Integration.',
     es: 'Ningún puerto configurado: elija uno en la página de configuración de la integración.',
   },
-  notLoaded: {
-    en: 'The tides of {port} are being downloaded from the SHOM.',
-    fr: 'Les marées de {port} sont en cours de téléchargement depuis le SHOM.',
-    de: 'Die Gezeiten von {port} werden vom SHOM heruntergeladen.',
-    es: 'Las mareas de {port} se están descargando del SHOM.',
+  portRemoved: {
+    en: '{port} is not available any more: no open data allows computing its tides. Choose another harbor.',
+    fr: '{port} n’est plus disponible : aucune donnée ouverte ne permet de calculer ses marées. Choisissez un autre port.',
+    de: '{port} ist nicht mehr verfügbar: Keine offenen Daten erlauben die Berechnung der Gezeiten. Wählen Sie einen anderen Hafen.',
+    es: '{port} ya no está disponible: ningún dato abierto permite calcular sus mareas. Elija otro puerto.',
   },
 
   // connection status
@@ -182,6 +188,12 @@ const TEXTS = {
     fr: 'Aucun port configuré : choisissez-en un dans la liste ou tapez son nom.',
     de: 'Kein Hafen konfiguriert: Wählen Sie einen aus der Liste oder geben Sie seinen Namen ein.',
     es: 'Ningún puerto configurado: elija uno de la lista o escriba su nombre.',
+  },
+  statusRemoved: {
+    en: 'No longer available: {entries}. No open data allows computing these tides: pick another harbor.',
+    fr: 'Plus disponible : {entries}. Aucune donnée ouverte ne permet de calculer ces marées : choisissez un autre port.',
+    de: 'Nicht mehr verfügbar: {entries}. Keine offenen Daten für diese Gezeiten: Wählen Sie einen anderen Hafen.',
+    es: 'Ya no disponible: {entries}. Ningún dato abierto permite calcular estas mareas: elija otro puerto.',
   },
   statusUnresolved: {
     en: 'Harbor not found: {entries}. Use the "Find a harbor" button.',
@@ -195,6 +207,12 @@ const TEXTS = {
     de: 'Gezeiten von {ports} aktuell.',
     es: 'Mareas de {ports} al día.',
   },
+  noteRemoved: {
+    en: 'No longer available: {removed}.',
+    fr: 'Plus disponible : {removed}.',
+    de: 'Nicht mehr verfügbar: {removed}.',
+    es: 'Ya no disponible: {removed}.',
+  },
   noteUnresolved: {
     en: 'Not found: {entries}.',
     fr: 'Introuvable : {entries}.',
@@ -207,47 +225,17 @@ const TEXTS = {
     de: 'Ignoriert (höchstens 5 Häfen): {dropped}.',
     es: 'Ignorado (5 puertos como máximo): {dropped}.',
   },
-  noteStale: {
-    en: 'Download of today failed for {ports}: the data of the previous days is used.',
-    fr: 'Téléchargement du jour en échec pour {ports} : les données des jours précédents sont utilisées.',
-    de: 'Heutiger Download für {ports} fehlgeschlagen: die Daten der Vortage werden genutzt.',
-    es: 'La descarga de hoy falló para {ports}: se usan los datos de los días anteriores.',
+  statusError: {
+    en: 'The tides could not be computed: see the Logs tab.',
+    fr: 'Les marées n’ont pas pu être calculées : voir l’onglet Journaux.',
+    de: 'Die Gezeiten konnten nicht berechnet werden: siehe Reiter Protokolle.',
+    es: 'No se pudieron calcular las mareas: vea la pestaña Registros.',
   },
-  statusError_blocked: {
-    en: 'The SHOM refused the requests for now. New try in a few hours.',
-    fr: 'Le SHOM refuse les requêtes pour le moment. Nouvel essai dans quelques heures.',
-    de: 'Der SHOM lehnt die Anfragen vorerst ab. Neuer Versuch in einigen Stunden.',
-    es: 'El SHOM rechaza las solicitudes por ahora. Nuevo intento en unas horas.',
-  },
-  statusError_unknown_port: {
-    en: 'The SHOM does not know this harbor any more: pick another one.',
-    fr: 'Le SHOM ne connaît plus ce port : choisissez-en un autre.',
-    de: 'Der SHOM kennt diesen Hafen nicht mehr: Wählen Sie einen anderen.',
-    es: 'El SHOM ya no conoce este puerto: elija otro.',
-  },
-  statusError_http: {
-    en: 'The SHOM service answered with an error. New try in a moment.',
-    fr: 'Le service du SHOM a répondu par une erreur. Nouvel essai dans un moment.',
-    de: 'Der SHOM-Dienst hat mit einem Fehler geantwortet. Neuer Versuch in Kürze.',
-    es: 'El servicio del SHOM respondió con un error. Nuevo intento en un momento.',
-  },
-  statusError_invalid: {
-    en: 'The SHOM answer could not be read. New try in a moment.',
-    fr: 'La réponse du SHOM est illisible. Nouvel essai dans un moment.',
-    de: 'Die Antwort des SHOM ist nicht lesbar. Neuer Versuch in Kürze.',
-    es: 'La respuesta del SHOM no se pudo leer. Nuevo intento en un momento.',
-  },
-  statusError_unreachable: {
-    en: 'The SHOM service cannot be reached: check the internet access of Gladys.',
-    fr: 'Le service du SHOM est injoignable : vérifiez l’accès à Internet de Gladys.',
-    de: 'Der SHOM-Dienst ist nicht erreichbar: Prüfen Sie den Internetzugang von Gladys.',
-    es: 'No se puede acceder al servicio del SHOM: compruebe el acceso a Internet de Gladys.',
-  },
-  statusError_pending: {
-    en: 'Downloading the tides from the SHOM…',
-    fr: 'Téléchargement des marées depuis le SHOM…',
-    de: 'Gezeiten werden vom SHOM heruntergeladen…',
-    es: 'Descargando las mareas del SHOM…',
+  statusPending: {
+    en: 'Computing the tides…',
+    fr: 'Calcul des marées…',
+    de: 'Gezeiten werden berechnet…',
+    es: 'Calculando las mareas…',
   },
 
   // configuration actions
@@ -270,16 +258,16 @@ const TEXTS = {
     es: '{n} encontrado(s): {ports}. Copie el nombre en «Otros puertos».',
   },
   refreshOk: {
-    en: 'Tides downloaded for {n} harbor(s).',
-    fr: 'Marées téléchargées pour {n} port(s).',
-    de: 'Gezeiten für {n} Hafen/Häfen heruntergeladen.',
-    es: 'Mareas descargadas para {n} puerto(s).',
+    en: 'Tides computed for {n} harbor(s).',
+    fr: 'Marées calculées pour {n} port(s).',
+    de: 'Gezeiten für {n} Hafen/Häfen berechnet.',
+    es: 'Mareas calculadas para {n} puerto(s).',
   },
   refreshFailed: {
-    en: 'Download failed for {ports}: {reason}',
-    fr: 'Échec du téléchargement pour {ports} : {reason}',
-    de: 'Download für {ports} fehlgeschlagen: {reason}',
-    es: 'Falló la descarga para {ports}: {reason}',
+    en: 'Computation failed for {ports}: see the Logs tab.',
+    fr: 'Échec du calcul pour {ports} : voir l’onglet Journaux.',
+    de: 'Berechnung für {ports} fehlgeschlagen: siehe Reiter Protokolle.',
+    es: 'Falló el cálculo para {ports}: vea la pestaña Registros.',
   },
   diagnosticDone: {
     en: 'Diagnostic written to the Logs tab ({ports} harbor(s), {fired} scene events in 3 days).',

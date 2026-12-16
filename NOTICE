@@ -3,12 +3,21 @@ Copyright 2026 William Deren
 
 This product is licensed under the Apache License, Version 2.0 (see LICENSE).
 
-The addresses of the SHOM tide services and their parameters were read in the
-Home Assistant integration marees_france, Copyright 2025 @KipK, licensed under
-the MIT License (https://github.com/KipK/marees_france). No file of it is
-included.
+Tide gauge constants (src/stations.json): TICON-4, Hart-Davis M., Dettmering D.,
+Seitz F. (2025), SEANOE, https://doi.org/10.17882/109129, licensed under
+CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Read in the slackwater
+database (https://github.com/openwatersio/slackwater-database); changes: the
+French gauges were selected and the values rounded.
 
-Tide predictions: © SHOM (Service hydrographique et océanographique de la
-Marine). They are read from the public services of maree.shom.fr at run time;
-test/fixtures holds a few answers recorded for the tests. This community
-integration is not affiliated with, endorsed or sponsored by the SHOM.
+Reference levels (src/stations.json, src/ports.json): SHOM, Références
+Altimétriques Maritimes, licensed under the Licence Ouverte / Open Licence 2.0
+(https://www.data.gouv.fr/datasets/references-altimetriques-maritimes). The mean
+levels and the differences between harbors come from it.
+
+Harmonic prediction: @neaps/tide-predictor, MIT License
+(https://github.com/openwatersio/neaps), installed as a dependency.
+
+test/fixtures holds a few official tide predictions, © SHOM, recorded in October
+2026 to check the computation. This community integration is not affiliated
+with, endorsed or sponsored by the SHOM. Its predictions are not official and
+must not be used for navigation.

@@ -9,34 +9,31 @@
 
 ![Marées France pour Gladys Assistant](cover.jpg)
 
-Intégration externe [Gladys Assistant](https://gladysassistant.com) pour les **marées des ports français** : heures et hauteurs des pleines et basses mers, coefficients et hauteur d’eau en continu, d’après les prédictions du [SHOM](https://maree.shom.fr/) (métropole, outre-mer et quelques ports étrangers). Des scènes se déclenchent avant chaque marée ou lors des grandes marées, et trois widgets montrent la courbe du jour, les prochaines marées et les coefficients.
+Intégration externe [Gladys Assistant](https://gladysassistant.com) pour les **marées des ports français** : heures et hauteurs des pleines et basses mers, coefficients et hauteur d’eau en continu, calculés en local à partir de données ouvertes : les constantes de marégraphes de [TICON-4](https://www.seanoe.org/data/00980/109129/) et les niveaux de référence publiés par le [SHOM](https://www.data.gouv.fr/datasets/references-altimetriques-maritimes) (métropole et outre-mer). Des scènes se déclenchent avant chaque marée ou lors des grandes marées, et trois widgets montrent la courbe du jour, les prochaines marées et les coefficients.
 
 Documentation utilisateur : [English](docs/en.md) · [Français](docs/fr.md) · [Deutsch](docs/de.md) · [Español](docs/es.md).
 
-> Intégration communautaire, ni affiliée au SHOM ni approuvée par lui. Les prédictions restent la propriété du SHOM ; elles ne remplacent pas les documents nautiques officiels.
+> Intégration communautaire, ni affiliée au SHOM ni approuvée par lui. Ce ne sont pas des prédictions officielles : ne les utilisez jamais pour naviguer.
 
 ## Fonctionnalités
 
-- Jusqu’à **5 ports** parmi les 387 de la liste du SHOM : choix dans une liste déroulante, ou par leur nom (recherche sans accents ni majuscules), jamais de JSON.
+- Jusqu’à **5 ports** parmi 190 : choix dans une liste déroulante, ou par leur nom (recherche sans accents ni majuscules), jamais de JSON. 82 ont leur propre marégraphe ; les 108 autres, marqués **≈**, sont déduits d’un port voisin.
 - Un **appareil par port** : hauteur d’eau actuelle, marée montante ou descendante, prochaine marée en clair, minutes avant la prochaine pleine et basse mer et leurs hauteurs, coefficient de la prochaine pleine mer et coefficient maximal du lendemain.
 - **2 déclencheurs de scène** (pleine ou basse mer dans N minutes ou à l’heure ; grande marée de coefficient ≥ N), **1 action de scène** (lire la prochaine marée) et **3 widgets** (ci-dessous).
-- Téléchargement **une fois par jour** (trois requêtes par port), données gardées dans `/data` ; tout le reste est calculé localement chaque minute.
+- **Ni réseau ni compte** : les marées sont calculées dans le conteneur, chaque jour, et les états chaque minute.
 - Quatre langues partout : anglais, français, allemand, espagnol.
 
 ## Fonctionnement
 
-![Architecture : Gladys dialogue avec le conteneur de l’intégration, qui lit une fois par jour les services du SHOM (illustration)](docs/assets/architecture.svg)
+![Architecture : Gladys dialogue avec le conteneur de l’intégration, qui calcule les marées avec les données qu’il embarque (illustration)](docs/assets/architecture.svg)
 
 ```mermaid
 flowchart LR
   G[(Gladys)] -- "REST /api/integration/v1/* + WebSocket" --> I[conteneur gladys-marees-france]
   I -- "appareils, états, événements de scène, widgets" --> G
-  I -- "HTTPS, une fois par jour et par port" --> S[services.data.shom.fr]
-  S --> P["WFS : liste des ports"]
-  S --> H["hlt : pleines et basses mers (8 jours)"]
-  S --> W["wl : hauteurs d’eau toutes les 5 min (3 jours)"]
-  S --> C["coeff : coefficients (15 jours)"]
-  I --> D[("/data : marées, liste des ports, événements déjà déclenchés")]
+  T["TICON-4 : constantes de 80 marégraphes"] --> I
+  L["SHOM : niveaux de référence des ports"] --> I
+  I --> D[("/data : événements déjà déclenchés")]
 ```
 
 De la recherche à un état :
@@ -46,10 +43,9 @@ sequenceDiagram
   participant U as Utilisateur
   participant G as Gladys
   participant I as Intégration
-  participant S as SHOM
   U->>G: choisit « Brest » dans la configuration
   G->>I: configuration mise à jour
-  I->>S: hlt, wl, coeff (heures UTC)
+  I->>I: calcule marées, hauteurs, coefficients
   I->>G: appareil « Marée Brest » découvert
   U->>G: Découvrir, puis ajoute l’appareil
   G->>I: appareil créé
@@ -60,11 +56,13 @@ sequenceDiagram
   end
 ```
 
-Les adresses des services et leurs pièges viennent de l’intégration Home Assistant [KipK/marees_france](https://github.com/KipK/marees_france) (MIT), vérifiés sur le service réel. Les heures sont demandées en UTC puis converties dans le fuseau de Gladys (que le superviseur transmet au conteneur).
+Le calcul est une prédiction harmonique ([neaps](https://github.com/openwatersio/neaps), MIT) sur les constantes des marégraphes (TICON-4, CC BY 4.0, via la [base slackwater](https://github.com/openwatersio/slackwater-database)). Les hauteurs sont calées sur le zéro des cartes grâce au niveau moyen que le SHOM publie en Licence Ouverte 2.0. Les coefficients suivent leur définition, à partir de la marée semi-diurne de Brest. Un port sans marégraphe (≈) reprend la marée d’un voisin, décalée dans le temps et mise à l’échelle entre leurs niveaux de référence.
+
+Précision, face à 8 jours de prédictions officielles : 5 minutes (13 au plus) et 3 cm à Brest, coefficients à 2 points près ; 10 minutes (26 au plus) et 1 cm à Fort-de-France. Pour les ports approximatifs, des essais entre marégraphes donnent une médiane de 4 minutes et 5 cm, avec des écarts qui peuvent dépasser 20 minutes par endroits. La météo (vent, pression) n’est jamais prise en compte.
 
 ### Transport
 
-`transports: ["cloud"]` : l’intégration lit les services publics du SHOM sur Internet. Elle n’envoie rien sur vous : seul le code du port figure dans les requêtes. Elle se présente comme le site maree.shom.fr (en-tête `Referer` et navigateur), sans quoi le service refuse ; son pare-feu bloque un moment les adresses trop insistantes, d’où un seul téléchargement par jour, des requêtes espacées et une pause de 3 heures après un refus.
+`transports: ["local"]` : l’intégration n’utilise jamais le réseau, toutes ses données sont dans l’image.
 
 ## Appareils et fonctionnalités
 
@@ -77,7 +75,7 @@ Les adresses des services et leurs pièges viennent de l’intégration Home Ass
 | Hauteur de la prochaine pleine / basse | `level-sensor` / `decimal`   | m       |
 | Coefficient, coefficient max demain    | `counter-sensor` / `integer` | —       |
 
-Un appareil « Marée &lt;port&gt; » par port, identifiant externe construit sur le code SHOM du port (`BREST`, `FORT-DE-FRANCE`). Les coefficients n’existent que pour les ports qui en ont. Les hauteurs sont au-dessus du zéro des cartes (zéro hydrographique), comme sur maree.shom.fr.
+Un appareil « Marée &lt;port&gt; » par port, identifiant externe construit sur le code SHOM du port (`BREST`, `FORT-DE-FRANCE`). Les coefficients n’existent que pour les ports de la Manche et de l’Atlantique. Les hauteurs sont au-dessus du zéro des cartes (zéro hydrographique).
 
 ## Déclencheurs, actions de scène et widgets
 
@@ -101,7 +99,7 @@ Exemples :
 ## Prérequis
 
 - Gladys Assistant **5.3.0** ou plus récent (mots-clés et pays du catalogue de Gladys 5.3, widgets et scènes) : les instances plus anciennes ne peuvent pas installer l’intégration.
-- Un accès à Internet depuis Gladys. Aucun compte, aucune clé.
+- Ni accès à Internet, ni compte, ni clé.
 
 ## Installation
 
@@ -113,11 +111,11 @@ Exemples :
 
 | Champ             | Par défaut  | Rôle                                                                                   |
 | ----------------- | ----------- | -------------------------------------------------------------------------------------- |
-| Port              | —           | Le port principal, dans la liste du SHOM (tapez ses premières lettres pour y aller)    |
+| Port              | —           | Le port principal, dans la liste (tapez ses premières lettres pour y aller)            |
 | Autres ports      | —           | Jusqu’à quatre de plus, par leur nom, séparés par des virgules (`Saint-Malo, Roscoff`) |
 | Langue des textes | automatique | Noms des appareils, états texte et résumés des scènes                                  |
 
-Boutons : **Rechercher un port** (vérifie un nom), **Télécharger maintenant**, **Diagnostic** (écrit l’état de l’intégration dans l’onglet Journaux, à joindre à un rapport de bug : Gladys ne transmet pas `DEBUG` au conteneur).
+Boutons : **Rechercher un port** (vérifie un nom), **Recalculer**, **Diagnostic** (écrit l’état de l’intégration dans l’onglet Journaux, à joindre à un rapport de bug : Gladys ne transmet pas `DEBUG` au conteneur).
 
 ## Utilisation
 
@@ -133,14 +131,14 @@ npm test                       # node --test, ne touche jamais le réseau
 npm run lint                   # ESLint
 npm run format:check           # Prettier
 npx github:GladysAssistant/integration-store . --skip-image-check
-node scripts/update-ports.mjs  # liste des ports (src/ports.json et le select du manifeste)
+node scripts/build-ports.mjs  # données des ports, depuis les données ouvertes (voir le script)
 scripts/build-cover.sh         # cover.jpg depuis docs/assets/cover.svg
 docs/illustrations/render.sh   # docs/assets/widgets.<langue>.png
 ```
 
 En local, le SDK lit `GLADYS_HOST_API_URL`, `GLADYS_INTEGRATION_TOKEN` et `GLADYS_INTEGRATION_SELECTOR` (fournis par Gladys en mode développeur) ; `TZ` fixe le fuseau. `DEBUG=gladys-integration-sdk` affiche les journaux du SDK.
 
-Les tests reposent sur de vraies réponses du SHOM (Brest, Fort-de-France) : client et classement des erreurs (pare-feu, port inconnu), lecture des marées et des hauteurs, jours locaux et changement d’heure, appareils (les champs exigés par l’écran de découverte), événements de scène (une seule fois, délai de grâce de 10 min), widgets (`validateWidgetContent`), manifeste, quatre langues, script de release, et l’intégration complète face au faux Gladys du SDK. `test/structure.test.js` fige toutes les clés stockées chez les utilisateurs, codes de port compris.
+Les tests comparent le calcul local aux prédictions officielles enregistrées pour Brest et Fort-de-France, et couvrent les 190 ports, jours locaux et changement d’heure, appareils (les champs exigés par l’écran de découverte), événements de scène (une seule fois, délai de grâce de 10 min), widgets (`validateWidgetContent`), manifeste, quatre langues, script de release, et l’intégration complète face au faux Gladys du SDK. `test/structure.test.js` fige toutes les clés stockées chez les utilisateurs, codes de port compris.
 
 ## Processus de release
 
@@ -171,4 +169,4 @@ Les images ci-dessus sont des illustrations, pas des captures d’écran. Les vr
 
 ## Licence
 
-[Licence Apache 2.0](LICENSE) — voir aussi [NOTICE](NOTICE). Prédictions de marée : © SHOM, lues comme sur maree.shom.fr pour un usage personnel ; elles ne sont pas redistribuées par ce dépôt (sauf quelques réponses enregistrées pour les tests). Merci à la documentation et au SDK de Gladys, et à l’intégration Home Assistant marees_france.
+[Licence Apache 2.0](LICENSE) — voir aussi [NOTICE](NOTICE). Constantes de marée : TICON-4 (Hart-Davis, Dettmering, Seitz), CC BY 4.0. Niveaux de référence : SHOM, Références Altimétriques Maritimes, Licence Ouverte 2.0. Merci à la documentation et au SDK de Gladys, et au projet neaps / slackwater.

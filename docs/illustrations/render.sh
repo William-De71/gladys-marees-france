@@ -5,7 +5,7 @@
 #                                    of the day, next tides, coefficients
 #
 # They are NOT screenshots of a running Gladys: the contents come from the
-# integration's own code (gen.mjs, on real SHOM answers for Brest), and render.js
+# integration's own code (gen.mjs, the predictions of Brest), and render.js
 # draws them the way the Gladys front does (same slots, order and class names
 # as front/src/components/boxs/external-widget, the official theme, the area and bar
 # chart options of front/src/components/boxs/chart). Light theme: the dark

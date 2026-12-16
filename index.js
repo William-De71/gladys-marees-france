@@ -1,8 +1,8 @@
 // -----------------------------------------------------------------------------
 // Entry point of the Marées France external integration.
 //
-// Brings the tides of the French harbors into Gladys, from the public
-// prediction services of the SHOM (the ones of maree.shom.fr):
+// Brings the tides of the French harbors into Gladys, computed
+// locally from open data (tide gauge constants, reference levels):
 //   - devices: one per harbor (water height, rising or falling, next high
 //     and low tides, coefficients), offered on the Discovery screen (see
 //     src/device.js);

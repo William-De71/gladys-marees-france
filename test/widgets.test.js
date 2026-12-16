@@ -13,12 +13,12 @@ import {
   messageContent,
   coefficientColor,
 } from '../src/widgets.js';
-import { SNAPSHOT } from '../src/ports.js';
-import { readTides, readLevels, readCoefficients } from '../src/tides.js';
+import { PORTS } from '../src/ports.js';
+import { readTides, readLevels, readCoefficients } from './helpers/shom-format.js';
 import { LANGUAGES } from '../src/i18n.js';
 import { FIXTURES, NOW, TIMEZONE } from './helpers/fixtures.js';
 
-const brest = SNAPSHOT.find((port) => port.id === 'BREST');
+const brest = PORTS.find((port) => port.id === 'BREST');
 const data = {
   tides: readTides(FIXTURES.brestTides),
   levels: readLevels(FIXTURES.brestLevels),
@@ -144,4 +144,13 @@ test('helpers', () => {
   assert.equal(coefficientColor(112), 'danger');
   assert.equal(coefficientColor(96), 'warning');
   assert.equal(coefficientColor(75), 'primary');
+});
+
+test('captions: within the 80 characters of the front, whatever the neighboring harbor', () => {
+  for (const port of PORTS) {
+    for (const language of LANGUAGES) {
+      const content = buildListWidget({ port, data, now: NOW, timezone: TIMEZONE, language });
+      assert.deepEqual(validateWidgetContent(content), [], `${port.id} ${language}`);
+    }
+  }
 });

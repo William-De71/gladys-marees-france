@@ -12,8 +12,8 @@
 //
 // Each widget has a `port` setting (one of the harbor devices created in
 // Gladys); left empty, it shows the first harbor of the configuration, so a
-// widget works before any device is added. The contents come from the data
-// downloaded once a day: a widget never costs a SHOM request. Every text
+// widget works before any device is added. The contents come from the
+// predictions computed once a day. Every text
 // exists in the four languages (the content is cached per language). Budget
 // of a card: 8 components, 1 main one (chart or card-list), 6 tiles, 2
 // texts, 1 status, 4 buttons.
@@ -82,7 +82,13 @@ function coefficientColor(coefficient) {
 }
 
 const heading = (port) => ({ type: 'text', variant: 'heading', text: clip(displayName(port), 40) });
-const caption = (language) => ({ type: 'text', variant: 'caption', text: t('caption', language) });
+const caption = (port, language) => ({
+  type: 'text',
+  variant: 'caption',
+  text: port.approximate
+    ? t('captionApproximate', language, { port: port.approximate })
+    : t('caption', language),
+});
 
 /**
  * @description The tide of the day at a harbor.
@@ -166,7 +172,7 @@ function buildTodayWidget({ port, data, now, timezone, language }) {
       now_marker: true,
     });
   }
-  components.push(caption(language));
+  components.push(caption(port, language));
   return { ttl_seconds: TTL.today, components };
 }
 
@@ -201,7 +207,11 @@ function buildListWidget({ port, data, now, language }) {
   }
   return {
     ttl_seconds: TTL.list,
-    components: [heading(port), { type: 'card-list', display: 'list', items }, caption(language)],
+    components: [
+      heading(port),
+      { type: 'card-list', display: 'list', items },
+      caption(port, language),
+    ],
   };
 }
 
@@ -270,7 +280,7 @@ function buildCoefficientsWidget({ port, data, now, timezone, language }) {
           },
         ],
       },
-      caption(language),
+      caption(port, language),
     ],
   };
 }

@@ -1,9 +1,8 @@
 // -----------------------------------------------------------------------------
 // Small JSON files in /data, the only writable place of the container.
 //
-// What survives a restart there: the tide data of each harbor (one
-// download a day, not one per restart), the harbor list and the scene
-// events already fired (no duplicate scene after a restart).
+// What survives a restart there: the scene events already fired (no duplicate
+// scene after a restart).
 //
 // Best effort: a file that cannot be read starts empty, a failed write is
 // logged and retried with the next one. Writes go through a temporary file

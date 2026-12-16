@@ -17,7 +17,7 @@ RUN node -e "const [a, b, c] = process.versions.node.split('.').map(Number); \
 
 # The version label and the manifest label are added by build.yml.
 LABEL org.opencontainers.image.title="gladys-marees-france" \
-      org.opencontainers.image.description="Tides of French harbors in Gladys Assistant (SHOM): high and low tides, coefficients, water height" \
+      org.opencontainers.image.description="Tides of French harbors in Gladys Assistant, computed locally: high and low tides, coefficients, water height" \
       org.opencontainers.image.source="https://github.com/William-De71/gladys-marees-france" \
       org.opencontainers.image.licenses="Apache-2.0"
 

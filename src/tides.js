@@ -1,13 +1,12 @@
 // -----------------------------------------------------------------------------
-// Tide computations, pure functions on the data of the SHOM.
+// Tide computations, pure functions on the predictions of predictor.js.
 //
-// Every instant is a UTC timestamp in milliseconds: the SHOM is asked in UTC
-// (utc=0, see shom-api.js) and the local days and times are computed with
-// the timezone of Gladys (time.js) only for display and for the "today" /
-// "tomorrow" boundaries.
+// Every instant is a UTC timestamp in milliseconds; the local days and times
+// are computed with the timezone of Gladys (time.js) only for display and for
+// the "today" / "tomorrow" boundaries.
 //
-// Heights are in metres above the chart datum (zéro hydrographique), as the
-// SHOM publishes them; a coefficient (20 to 120) belongs to a high tide.
+// Heights are in metres above the chart datum (zéro hydrographique); a
+// coefficient (20 to 120) belongs to a high tide.
 // -----------------------------------------------------------------------------
 
 import { localDay, zonedTime } from './time.js';
@@ -20,21 +19,6 @@ const TIDE_TYPES = { HIGH: 'high', LOW: 'low' };
 // than this means missing data, not something to interpolate across.
 const MAX_LEVEL_GAP_MS = 15 * MINUTE;
 const MAX_CHART_POINTS = 300;
-
-/**
- * @description A number of the SHOM ("6.39"), null for "---" and garbage.
- * @param {unknown} raw - The raw value.
- * @returns {number|null} The number.
- */
-function readNumber(raw) {
-  if (typeof raw === 'number') {
-    return Number.isFinite(raw) ? raw : null;
-  }
-  if (typeof raw !== 'string' || !/^-?\d+(\.\d+)?$/.test(raw.trim())) {
-    return null;
-  }
-  return Number(raw.trim());
-}
 
 /**
  * @description The UTC instant of a day key and a "HH:MM" or "HH:MM:SS" time.
@@ -59,46 +43,15 @@ function utcInstant(day, time) {
 }
 
 /**
- * @description The high and low tides of an hlt answer (utc=0), sorted. A
- * low tide takes the coefficient of the nearest high tide (the tidal range it
- * belongs to): that is what a "low tide with a coefficient of 95" means to
- * someone fishing on foot.
- * @param {object} json - `{ "YYYY-MM-DD": [["tide.high", "HH:MM", "6.39", "68"], ...] }`.
- * @returns {Array<{ type: string, at: number, height: number, coefficient: number|null }>} The tides.
- * @example
- * readTides(await shom.tides('BREST', '2026-10-14'));
+ * @description Give each low tide the coefficient of the nearest high tide
+ * (the tidal range it belongs to): that is what a "low tide with a coefficient
+ * of 95" means to someone fishing on foot.
+ * @param {Array<object>} tides - The tides, sorted; changed in place.
+ * @returns {Array<object>} The same tides.
  */
-function readTides(json) {
-  const tides = [];
-  for (const [day, entries] of Object.entries(json ?? {})) {
-    if (!Array.isArray(entries)) {
-      continue;
-    }
-    for (const entry of entries) {
-      if (!Array.isArray(entry)) {
-        continue;
-      }
-      const [kind, time, height, coefficient] = entry;
-      const type =
-        kind === 'tide.high' ? TIDE_TYPES.HIGH : kind === 'tide.low' ? TIDE_TYPES.LOW : null;
-      const at = utcInstant(day, time);
-      const meters = readNumber(height);
-      if (!type || at === null || meters === null) {
-        continue;
-      }
-      const coef = readNumber(coefficient);
-      tides.push({
-        type,
-        at,
-        height: meters,
-        coefficient: type === TIDE_TYPES.HIGH && coef !== null ? Math.round(coef) : null,
-      });
-    }
-  }
-  tides.sort((a, b) => a.at - b.at);
-  const deduped = tides.filter((tide, i) => i === 0 || tide.at !== tides[i - 1].at);
-  const highs = deduped.filter((tide) => tide.type === TIDE_TYPES.HIGH && tide.coefficient);
-  for (const tide of deduped) {
+function pairLowTides(tides) {
+  const highs = tides.filter((tide) => tide.type === TIDE_TYPES.HIGH && tide.coefficient);
+  for (const tide of tides) {
     if (tide.type === TIDE_TYPES.LOW && highs.length > 0) {
       const nearest = highs.reduce((best, high) =>
         Math.abs(high.at - tide.at) < Math.abs(best.at - tide.at) ? high : best,
@@ -106,61 +59,7 @@ function readTides(json) {
       tide.coefficient = Math.abs(nearest.at - tide.at) < 9 * HOUR ? nearest.coefficient : null;
     }
   }
-  return deduped;
-}
-
-/**
- * @description The water heights of a wl answer (utc=0), sorted.
- * @param {object} json - `{ "YYYY-MM-DD": [["HH:MM:SS", 3.2], ...] }`.
- * @returns {Array<{ at: number, height: number }>} The heights.
- */
-function readLevels(json) {
-  const levels = [];
-  for (const [day, entries] of Object.entries(json ?? {})) {
-    if (!Array.isArray(entries)) {
-      continue;
-    }
-    for (const entry of entries) {
-      const at = Array.isArray(entry) ? utcInstant(day, entry[0]) : null;
-      const height = Array.isArray(entry) ? readNumber(entry[1]) : null;
-      if (at !== null && height !== null) {
-        levels.push({ at, height });
-      }
-    }
-  }
-  levels.sort((a, b) => a.at - b.at);
-  return levels.filter((level, i) => i === 0 || level.at !== levels[i - 1].at);
-}
-
-/**
- * @description The daily coefficients of a coeff answer: a list of months,
- * each a list of days starting at the asked date, each a list of the
- * coefficients of the day's high tides (strings, sometimes wrapped once
- * more in a list).
- * @param {Array} json - The answer.
- * @param {string} startDay - The asked UTC day, YYYY-MM-DD.
- * @returns {Array<{ day: string, coefficients: Array<number>, max: number }>} The days.
- */
-function readCoefficients(json, startDay) {
-  const start = utcInstant(startDay, '00:00');
-  if (!Array.isArray(json) || start === null) {
-    return [];
-  }
-  const days = [];
-  for (const month of json) {
-    if (!Array.isArray(month)) {
-      continue;
-    }
-    for (const daily of month) {
-      const values = (Array.isArray(daily) ? daily : [])
-        .map((item) => readNumber(Array.isArray(item) ? item[0] : item))
-        .filter((value) => value !== null)
-        .map(Math.round);
-      const day = new Date(start + days.length * DAY).toISOString().slice(0, 10);
-      days.push({ day, coefficients: values, max: values.length ? Math.max(...values) : null });
-    }
-  }
-  return days.filter((entry) => entry.max !== null);
+  return tides;
 }
 
 /**
@@ -303,11 +202,8 @@ export {
   DAY,
   TIDE_TYPES,
   MAX_CHART_POINTS,
-  readNumber,
   utcInstant,
-  readTides,
-  readLevels,
-  readCoefficients,
+  pairLowTides,
   heightAt,
   nextTide,
   previousTide,

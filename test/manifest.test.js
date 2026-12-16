@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, statSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
 
 import { TRIGGERS, NEXT_TIDE_CHOICES } from '../src/events.js';
 import { SCENE_ACTIONS, ACTIONS } from '../src/app.js';
@@ -28,14 +28,15 @@ test('a device integration, in lockstep with package.json, at 0.x until 1.0.0 is
   assert.equal(pkg.name, 'gladys-marees-france');
 });
 
-test('declares the cloud transport only: the SHOM services, over the internet', () => {
-  assert.deepEqual(manifest.transports, ['cloud']);
-  assert.doesNotMatch(source('../src/app.js'), /publishTransports|GLADYS_PREFER_LOCAL/);
-  // The only hosts the code calls are the services of the SHOM.
-  const hosts = [...source('../src/shom-api.js').matchAll(/https:\/\/([a-z0-9.-]+)/g)].map(
-    (m) => m[1],
-  );
-  assert.deepEqual([...new Set(hosts)].sort(), ['maree.shom.fr', 'services.data.shom.fr']);
+test('declares the local transport only: no network call anywhere in the code', () => {
+  assert.deepEqual(manifest.transports, ['local']);
+  for (const file of readdirSync(new URL('../src/', import.meta.url))) {
+    assert.doesNotMatch(
+      source(`../src/${file}`),
+      /\bfetch\(|https?:\/\/|node:(http|https|net)/,
+      file,
+    );
+  }
 });
 
 test('requires Gladys 5.3.0 (catalog keywords and countries); no extra permission', () => {
@@ -121,6 +122,6 @@ test('catalog of Gladys 5.3.0: search keywords within the store bounds, countrie
   assert.deepEqual(
     manifest.countries,
     ['FR', 'GP', 'MQ', 'GF', 'RE', 'YT', 'PM', 'BL', 'MF', 'NC', 'PF', 'WF', 'TF'],
-    'France and its overseas territories, where the SHOM publishes tides',
+    'France and its overseas territories',
   );
 });
